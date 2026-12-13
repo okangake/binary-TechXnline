@@ -6,7 +6,10 @@
     'use strict';
 
     var DEFAULTS = {
+        apiMode: 'new', // 'new' = api.derivws.com (PAT token), 'legacy' = ws.derivws.com v3
         appId: '1089',
+        accountType: 'demo', // demo | real (new API)
+        accountId: '', // optional: force a specific account id (new API)
         symbol: '1HZ75V', // Volatility 75 (1s) Index
         mode: 'DIFFERS', // DIFFERS -> DIGITDIFF, MATCHES -> DIGITMATCH
         threshold: 8.3, // trigger when a digit appears <= this % of the sample
@@ -74,7 +77,8 @@
     }
 
     function buyRequest(settings, digit, stake) {
-        return {
+        var symbolKey = settings.apiMode === 'legacy' ? 'symbol' : 'underlying_symbol';
+        var req = {
             buy: 1,
             price: stake,
             parameters: {
@@ -84,10 +88,37 @@
                 currency: settings.currency,
                 duration: settings.duration,
                 duration_unit: 't',
-                symbol: settings.symbol,
                 barrier: String(digit),
             },
         };
+        req.parameters[symbolKey] = settings.symbol;
+        return req;
+    }
+
+    /* Pick an account from the new API's account list (response shape parsed defensively). */
+    function pickAccount(body, settings) {
+        var list = (body && (body.data || body.accounts)) || body;
+        if (list && !Array.isArray(list) && Array.isArray(list.accounts)) list = list.accounts;
+        if (!Array.isArray(list)) return null;
+        var norm = list.map(function (a) {
+            var id = a.account_id || a.id || a.loginid || a.account;
+            var type = String(a.account_type || a.type || a.environment || '').toLowerCase();
+            var demo = a.is_virtual === 1 || a.is_virtual === true || a.is_demo === true || type.indexOf('demo') >= 0 ||
+                type.indexOf('virtual') >= 0 || /^(VRT|DOT)/i.test(String(id));
+            return { id: String(id), demo: demo, currency: a.currency, balance: a.balance, raw: a };
+        });
+        if (settings.accountId) {
+            return norm.filter(function (a) { return a.id === settings.accountId; })[0] || { id: settings.accountId };
+        }
+        var wantDemo = settings.accountType !== 'real';
+        return norm.filter(function (a) { return a.demo === wantDemo; })[0] || null;
+    }
+
+    /* Last digit of a settled contract's exit price (new API: exit_spot, legacy: exit_tick). */
+    function exitDigit(contract, pipSize) {
+        var v = contract.exit_spot != null ? contract.exit_spot : contract.exit_tick_display_value != null ? contract.exit_tick_display_value : contract.exit_tick;
+        if (v == null || v === '') return null;
+        return lastDigit(v, pipSize);
     }
 
     var api = {
@@ -99,6 +130,8 @@
         nextStake: nextStake,
         riskCheck: riskCheck,
         buyRequest: buyRequest,
+        pickAccount: pickAccount,
+        exitDigit: exitDigit,
     };
 
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

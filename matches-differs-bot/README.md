@@ -1,7 +1,8 @@
 # Matches / Differs Cold-Digit Bot (Volatility 75 (1s))
 
-A standalone trading bot that talks directly to the official Deriv WebSocket API
-(`wss://ws.derivws.com/websockets/v3`). It works with any current Deriv account (demo or real).
+A standalone trading bot that talks directly to Deriv's current trading API
+(`api.derivws.com`, signed in with a Personal Access Token). It works with demo and real options accounts.
+The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now refuses most connections to it.
 
 ## Strategy
 1. Streams **Volatility 75 (1s) Index** (`1HZ75V`) ticks and keeps the last 1000 last-digits.
@@ -17,8 +18,12 @@ Trigger %, ticks analysed, runs per signal, duration (ticks), contract (Matches/
 martingale multiplier (1 = off), max stake, stop loss, take profit, symbol, app ID.
 
 ## How to run
-1. Create an API token at Deriv → Account Settings → **API token**, with the **Read** and **Trade** scopes.
+1. Create a **Personal Access Token** (`pat_…`) with the **trade** scope in your Deriv account.
+   Deriv also requires an **App ID** with a PAT: if the default (1089) is refused, register a free app at
+   https://developers.deriv.com and enter its App ID.
 2. Open `index.html` in a browser (keep `strategy.js` in the same folder).
-3. Paste the token, check the settings, then press **Start**. Press **Stop** any time.
+3. Choose **Connection: New Deriv API**, paste the token, pick **Demo** or **Real**, check the settings,
+   then press **Start**. Press **Stop** any time.
+   If it can't find your account automatically, type the account ID (e.g. `DOT…`) into **Account ID**.
 
 Test on a **demo account** first. Matches/Differs results are random, and no setting guarantees profit.

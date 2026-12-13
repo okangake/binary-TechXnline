@@ -53,9 +53,14 @@
   <section>
     <div class="card">
       <h2>Settings (editable)</h2>
-      <label><span>API token</span><input id="token" type="password" placeholder="Deriv API token"></label>
+      <label><span>Connection</span>
+        <select id="apiMode"><option value="new">New Deriv API (PAT token)</option><option value="legacy">Legacy API (old token)</option></select></label>
+      <label><span>API token</span><input id="token" type="password" placeholder="pat_… token"></label>
       <label><span>Remember token</span><input id="rememberToken" type="checkbox"></label>
       <label><span>App ID</span><input id="appId"></label>
+      <label><span>Account</span>
+        <select id="accountType"><option value="demo">Demo</option><option value="real">Real</option></select></label>
+      <label><span>Account ID (optional)</span><input id="accountId" placeholder="auto"></label>
       <label><span>Symbol</span>
         <select id="symbol">
           <option value="1HZ75V">Volatility 75 (1s)</option>
@@ -119,7 +124,7 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['appId','symbol','mode','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var NUMERIC = ['threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
@@ -144,6 +149,7 @@
   }
   function validate(s) {
     if (!$('token').value.trim()) return 'Enter your Deriv API token (Trade scope).';
+    if (!String(s.appId).trim()) return 'Enter your App ID.';
     if (!(s.threshold > 0 && s.threshold < 100)) return 'Trigger % must be between 0 and 100.';
     if (s.sampleSize < 50) return 'Ticks analysed must be at least 50.';
     if (s.runsPerSignal < 1) return 'Runs per signal must be at least 1.';
@@ -163,7 +169,7 @@
   // ---------- state ----------
   var ws, pingTimer, settings;
   var digits = [], pipSize = 2;
-  var running = false, busy = false;
+  var running = false, busy = false, ready = false, buyErrors = 0;
   var burst = null;          // { digit, remaining }
   var lastStake = null, lastWon = true;
   var totalProfit = 0, runs = 0, wins = 0, losses = 0;
@@ -203,13 +209,69 @@
   // ---------- websocket ----------
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
+  var REST = 'https://api.derivws.com/trading/v1/options';
+
+  function restCall(method, path) {
+    return fetch(REST + path, {
+      method: method,
+      headers: { 'Authorization': 'Bearer ' + $('token').value.trim(), 'Deriv-App-ID': String(settings.appId).trim() },
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var body; try { body = JSON.parse(t); } catch (e) { body = t; }
+        if (!r.ok) {
+          var m = typeof body === 'string' ? body : JSON.stringify(body.errors || body.error || body);
+          throw new Error('HTTP ' + r.status + ': ' + m);
+        }
+        return body;
+      });
+    });
+  }
+
   function connect() {
-    ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=' + encodeURIComponent(settings.appId));
+    ready = false;
     setStatus('Connecting…');
-    ws.onopen = function () { send({ authorize: $('token').value.trim() }); };
+    if (settings.apiMode === 'legacy') {
+      openSocket('wss://ws.derivws.com/websockets/v3?app_id=' + encodeURIComponent(settings.appId), true);
+      return;
+    }
+    restCall('GET', '/accounts').then(function (body) {
+      var acc = S.pickAccount(body, settings);
+      if (!acc) {
+        log('Accounts returned: ' + JSON.stringify(body).slice(0, 400));
+        throw new Error('No ' + settings.accountType + ' options account found. Enter the Account ID manually.');
+      }
+      if (acc.currency) settings.currency = acc.currency;
+      $('account').textContent = acc.id + (acc.currency ? ' (' + acc.currency + ')' : '') + (acc.demo ? ' · DEMO' : ' · REAL');
+      if (acc.balance != null) $('balance').textContent = Number(acc.balance).toFixed(2);
+      log('Using account ' + acc.id);
+      return restCall('POST', '/accounts/' + encodeURIComponent(acc.id) + '/otp');
+    }).then(function (body) {
+      var url = body && ((body.data && body.data.url) || body.url);
+      if (!url) throw new Error('No WebSocket URL in OTP response: ' + JSON.stringify(body).slice(0, 300));
+      openSocket(url, false);
+    }).catch(function (e) {
+      log('Login failed – ' + e.message);
+      if (/HTTP 40[13]/.test(e.message)) stop('Check your PAT token (Trade scope) and App ID');
+      else if (running) { log('Retrying in 5s'); setTimeout(function () { if (running) connect(); }, 5000); }
+    });
+  }
+
+  function subscribeData() {
+    send({ balance: 1, subscribe: 1 });
+    send({ ticks_history: settings.symbol, end: 'latest', count: Math.max(settings.sampleSize, 100), style: 'ticks' });
+    send({ ticks: settings.symbol, subscribe: 1 });
+    setStatus('Loading ticks…');
+  }
+
+  function openSocket(url, legacy) {
+    ws = new WebSocket(url);
+    ws.onopen = function () {
+      if (legacy) send({ authorize: $('token').value.trim() });
+      else { log('Connected to Deriv'); subscribeData(); }
+    };
     ws.onclose = function () {
       clearInterval(pingTimer);
-      if (running) { log('Connection closed – reconnecting in 3s'); busy = false; pendingTrade = null; setTimeout(function(){ if (running) connect(); }, 3000); }
+      if (running) { log('Connection closed – reconnecting in 3s'); ready = false; busy = false; pendingTrade = null; setTimeout(function(){ if (running) connect(); }, 3000); }
     };
     ws.onerror = function () { log('WebSocket error'); };
     ws.onmessage = function (ev) { handle(JSON.parse(ev.data)); };
@@ -221,7 +283,12 @@
     if (msg.error) {
       log('Error (' + msg.msg_type + '): ' + msg.error.message);
       if (msg.msg_type === 'authorize') { stop('Authorization failed'); return; }
-      if (msg.msg_type === 'buy') { busy = false; pendingTrade = null; burst = null; setStatus('Scanning…'); }
+      if (msg.msg_type === 'buy') {
+        pendingTrade = null; burst = null; buyErrors++;
+        if (buyErrors >= 3) { busy = false; stop('Deriv refused 3 buys in a row: ' + msg.error.message); return; }
+        setStatus('Buy refused – retrying in 5s');
+        setTimeout(function () { busy = false; if (running) setStatus('Scanning…'); }, 5000);
+      }
       return;
     }
     switch (msg.msg_type) {
@@ -229,17 +296,17 @@
         settings.currency = msg.authorize.currency || 'USD';
         $('account').textContent = msg.authorize.loginid + ' (' + settings.currency + ')' + (msg.authorize.is_virtual ? ' · DEMO' : ' · REAL');
         $('balance').textContent = Number(msg.authorize.balance).toFixed(2);
-        send({ balance: 1, subscribe: 1 });
-        send({ ticks_history: settings.symbol, end: 'latest', count: Math.max(settings.sampleSize, 100), style: 'ticks', subscribe: 1 });
-        setStatus('Loading ticks…');
+        subscribeData();
         break;
       case 'balance':
+        if (msg.balance.currency) settings.currency = msg.balance.currency;
         $('balance').textContent = Number(msg.balance.balance).toFixed(2);
         break;
       case 'history':
         pipSize = msg.pip_size != null ? msg.pip_size : pipSize;
         digits = msg.history.prices.map(function (p) { return S.lastDigit(p, pipSize); });
         log('Loaded ' + digits.length + ' ticks for ' + settings.symbol);
+        ready = true;
         setStatus('Scanning…'); renderDigits();
         break;
       case 'tick':
@@ -251,6 +318,7 @@
         renderDigits();
         break;
       case 'buy':
+        buyErrors = 0;
         pendingTrade.id = msg.buy.contract_id;
         log('Bought #' + pendingTrade.no + ' ' + pendingTrade.type + ' ' + pendingTrade.digit + ' @ ' + pendingTrade.stake.toFixed(2) + ' (id ' + msg.buy.contract_id + ')');
         send({ proposal_open_contract: 1, contract_id: msg.buy.contract_id, subscribe: 1 });
@@ -267,7 +335,7 @@
 
   // ---------- strategy loop ----------
   function onTick() {
-    if (!running || busy) return;
+    if (!running || busy || !ready) return;
     if (burst && burst.remaining > 0) return; // a run is being placed
     var sig = S.findSignal(digits, settings);
     if (!sig) return;
@@ -290,7 +358,7 @@
   function settle(c) {
     var t = pendingTrade; pendingTrade = null;
     var profit = Number(c.profit);
-    var exitDigit = c.exit_tick_display_value != null ? Number(String(c.exit_tick_display_value).slice(-1)) : null;
+    var exitDigit = S.exitDigit(c, pipSize);
     totalProfit = Math.round((totalProfit + profit) * 100) / 100;
     runs++; lastWon = profit > 0; if (lastWon) wins++; else losses++;
     addTradeRow(t, exitDigit, profit); renderStats();
@@ -309,7 +377,7 @@
     settings = readSettings();
     var err = validate(settings);
     if (err) { alert(err); return; }
-    running = true; busy = false; burst = null; pendingTrade = null;
+    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0;
     lastStake = null; lastWon = true; totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
     log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · trigger ≤ ' + settings.threshold + '% · ' +
