@@ -12,10 +12,12 @@
         accountId: '', // optional: force a specific account id (new API)
         symbol: '1HZ75V', // Volatility 75 (1s) Index
         mode: 'DIFFERS', // DIFFERS -> DIGITDIFF, MATCHES -> DIGITMATCH
-        threshold: 8.3, // trigger when a digit appears <= this % of the sample
+        minPct: 8.0, // enter when a digit's share of the sample is between minPct…
+        threshold: 8.3, // …and this max % (inclusive)
         sampleSize: 1000, // how many recent ticks to analyse
         runsPerSignal: 5, // trades fired per detection
-        stopAboveTrigger: true, // end the runs early once the digit rises above the trigger %
+        stopAboveTrigger: true, // end the runs early once the digit rises above the max %
+        singleDigitOnly: true, // skip / stop when 2+ digits are in the entry range
         duration: 2, // ticks
         stake: 1,
         martingaleMode: 'recover', // off | multiply | recover
@@ -36,22 +38,60 @@
         for (var i = 0; i < digits.length; i++) counts[digits[i]]++;
         var total = digits.length || 1;
         return counts.map(function (c, d) {
-            return { digit: d, count: c, pct: (c / total) * 100 };
+            // rounded so 83/1000 is exactly 8.3 (avoids 8.300000000000001 > 8.3)
+            return { digit: d, count: c, pct: Math.round((c / total) * 1e6) / 1e4 };
         });
     }
 
-    /* Returns the coldest digit at or below the threshold, or null. */
-    function findSignal(digits, settings) {
-        if (digits.length < settings.sampleSize) return null;
+    function inEntryRange(pct, settings) {
+        return pct >= settings.minPct && pct <= settings.threshold;
+    }
+
+    /*
+     * Scan the sample. inRange: digits whose % is within [minPct, threshold].
+     * blocked: 2+ digits in range while singleDigitOnly is on (no entry).
+     * signal: the digit to trade, or null.
+     */
+    function scan(digits, settings) {
+        var res = { inRange: [], blocked: false, signal: null };
+        if (digits.length < settings.sampleSize) return res;
         var stats = digitStats(digits.slice(-settings.sampleSize));
-        var cold = stats.filter(function (s) {
-            return s.pct <= settings.threshold;
+        res.inRange = stats.filter(function (s) {
+            return inEntryRange(s.pct, settings);
         });
-        if (!cold.length) return null;
-        cold.sort(function (a, b) {
+        if (!res.inRange.length) return res;
+        if (res.inRange.length > 1 && settings.singleDigitOnly) {
+            res.blocked = true;
+            return res;
+        }
+        res.signal = res.inRange.slice().sort(function (a, b) {
             return a.pct - b.pct;
-        });
-        return cold[0];
+        })[0];
+        return res;
+    }
+
+    function findSignal(digits, settings) {
+        return scan(digits, settings).signal;
+    }
+
+    /* Reason to cancel the remaining runs on `digit`, or null to keep going. */
+    function burstCheck(digits, settings, digit) {
+        var sc = scan(digits, settings);
+        var stats = digitStats(digits.slice(-settings.sampleSize));
+        var pct = stats[digit].pct;
+        if (settings.stopAboveTrigger && pct > settings.threshold) {
+            return 'Digit ' + digit + ' rose to ' + pct.toFixed(1) + '% (> ' + settings.threshold + '%)';
+        }
+        if (settings.singleDigitOnly && sc.inRange.length > 1) {
+            return describeRange(sc.inRange) + ' are all in the ' + settings.minPct + '–' + settings.threshold + '% range';
+        }
+        return null;
+    }
+
+    function describeRange(list) {
+        return 'Digits ' + list.map(function (s) {
+            return s.digit + ' (' + s.pct.toFixed(1) + '%)';
+        }).join(', ');
     }
 
     /* Current % of one digit in the analysed sample. */
@@ -170,6 +210,10 @@
         lastDigit: lastDigit,
         digitStats: digitStats,
         findSignal: findSignal,
+        scan: scan,
+        burstCheck: burstCheck,
+        describeRange: describeRange,
+        inEntryRange: inEntryRange,
         digitPct: digitPct,
         contractType: contractType,
         nextStake: nextStake,

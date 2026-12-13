@@ -6,11 +6,12 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
 
 ## Strategy
 1. Streams **Volatility 75 (1s) Index** (`1HZ75V`) ticks and keeps the last 1000 last-digits.
-2. On every tick it computes each digit's frequency. When any digit is at **≤ 8.3%**, it takes
-   the coldest one and **trades immediately**.
+2. On every tick it computes each digit's frequency. When **exactly one** digit is between
+   **8.0% and 8.3%** (both adjustable: *Entry min %* / *Entry max %*), it **trades that digit immediately**.
+   If two or more digits are in that range, it does not enter (setting: *Only when exactly 1 digit in range*).
 3. Each signal fires **5 runs** in a row on that digit (**Differs** by default, or **Matches**), each lasting **2 ticks**.
-   Before each run it re-checks the digit: if it has risen **above 8.3%**, the remaining runs are cancelled
-   (setting: *Stop runs when digit > trigger %*, on by default).
+   On every tick during the runs it re-checks: if the digit rises **above the max %**, or a second digit
+   enters the range, the remaining runs are cancelled at once (an already-open 2-tick contract still settles).
 4. Then it goes back to scanning for the next signal.
 5. **Stop loss** and **take profit** apply to session P/L. The stop loss is strict: a trade whose stake
    could push the loss past the limit is never placed.
@@ -23,7 +24,7 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
 - **Off**: always the base stake.
 
 ## Editable settings (in the page, saved in your browser)
-Trigger %, ticks analysed, runs per signal, duration (ticks), contract (Matches/Differs), stake,
+Entry min/max %, single-digit rule, ticks analysed, runs per signal, duration (ticks), contract (Matches/Differs), stake,
 martingale multiplier (1 = off), max stake, stop loss, take profit, symbol, app ID.
 
 ## How to run
@@ -36,3 +37,6 @@ martingale multiplier (1 = off), max stake, stop loss, take profit, symbol, app 
    If it can't find your account automatically, type the account ID (e.g. `DOT…`) into **Account ID**.
 
 Test on a **demo account** first. Matches/Differs results are random, and no setting guarantees profit.
+
+The **Clear log**, **Clear trades** and **Clear all & reset stats** buttons tidy the screen; the last one also
+resets P/L and counters, so stop loss / take profit count from zero again.
