@@ -251,7 +251,8 @@
       openSocket(url, false);
     }).catch(function (e) {
       log('Login failed – ' + e.message);
-      if (/HTTP 40[13]/.test(e.message)) stop('Check your PAT token (Trade scope) and App ID');
+      if (/Invalid application|Deriv-App-ID/i.test(e.message)) stop('App ID rejected – register your own app at developers.deriv.com and enter its App ID');
+      else if (/HTTP 40[13]/.test(e.message)) stop('Check your PAT token (Trade scope) and App ID');
       else if (running) { log('Retrying in 5s'); setTimeout(function () { if (running) connect(); }, 5000); }
     });
   }
