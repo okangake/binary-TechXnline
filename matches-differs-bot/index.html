@@ -83,6 +83,8 @@
       <label><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
       <label><span>Martingale</span>
         <select id="martingaleMode"><option value="recover">Auto-recover losses</option><option value="multiply">Multiply by ×</option><option value="off">Off</option></select></label>
+      <label><span>Martingale digit</span>
+        <select id="recoveryDigit"><option value="same">Same digit as the loss</option><option value="coldest">Coldest digit now</option></select></label>
       <label><span>Multiplier ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
       <label><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
       <label><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
@@ -131,7 +133,7 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','recoveryDigit','martingale','maxStake','stopLoss','takeProfit'];
   var NUMERIC = ['minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
@@ -348,8 +350,18 @@
 
   // ---------- strategy loop ----------
   var lastBlocked = '';
+  var recoveryArmed = false, lastTradedDigit = null;
   function onTick() {
     if (!running || !ready) return;
+    if (recoveryArmed) {
+      // martingale: one tick after a loss, trade again whatever the entry/stop rules say
+      if (busy) return;
+      recoveryArmed = false;
+      var d = settings.recoveryDigit === 'coldest' ? S.coldestDigit(digits, settings).digit : lastTradedDigit;
+      log('Martingale trade on digit ' + d + ' (entry rules ignored)');
+      placeTrade(d, 'Martingale', true);
+      return;
+    }
     if (burst) {
       // re-check on every tick so a run is stopped as soon as the conditions break
       var why = S.burstCheck(digits, settings, burst.digit);
@@ -374,11 +386,11 @@
     if (!sig) return;
     burst = { digit: sig.digit, remaining: settings.runsPerSignal };
     log('Signal: digit ' + sig.digit + ' at ' + sig.pct.toFixed(1) + '% (in ' + settings.minPct + '–' + settings.threshold + '%) → ' + settings.runsPerSignal + ' runs');
-    placeTrade();
+    placeTrade(burst.digit);
   }
 
-  function placeTrade() {
-    var why = S.burstCheck(digits, settings, burst.digit);
+  function placeTrade(digit, label, skipChecks) {
+    var why = skipChecks ? null : S.burstCheck(digits, settings, digit);
     if (why) {
       log(why + ' – runs stopped, back to scanning');
       burst = null; setStatus('Scanning…');
@@ -388,9 +400,11 @@
     var reason = S.riskCheck(settings, totalProfit, stake);
     if (reason) { stop(reason); return; }
     busy = true;
-    pendingTrade = { no: runs + 1, stake: stake, digit: burst.digit, type: settings.mode === 'MATCHES' ? 'Matches' : 'Differs' };
-    setStatus('Trading digit ' + burst.digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
-    send(S.buyRequest(settings, burst.digit, stake));
+    lastTradedDigit = digit;
+    pendingTrade = { no: runs + 1, stake: stake, digit: digit, type: (settings.mode === 'MATCHES' ? 'Matches' : 'Differs') + (label ? ' (' + label + ')' : '') };
+    setStatus(label ? label + ' – digit ' + digit + ' @ ' + stake.toFixed(2)
+                    : 'Trading digit ' + digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
+    send(S.buyRequest(settings, digit, stake));
   }
 
   function settle(c) {
@@ -406,11 +420,18 @@
         (settings.martingaleMode !== 'off' ? ' · next stake ' + S.nextStake(settings, mg).toFixed(2) : ''));
     busy = false;
     if (!running) return;
-    if (!burst) { setStatus('Scanning…'); return; }
-    burst.remaining--;
     var reason = S.riskCheck(settings, totalProfit, S.nextStake(settings, mg));
     if (reason) { stop(reason); return; }
-    if (burst.remaining > 0) placeTrade();
+    if (S.inRecovery(settings, mg)) {
+      // a loss to win back: the martingale trade goes on the next tick, ending any runs in progress
+      if (burst) log('Runs ended – martingale takes over');
+      burst = null; recoveryArmed = true;
+      setStatus('Martingale on next tick');
+      return;
+    }
+    if (!burst) { setStatus('Scanning…'); return; }
+    burst.remaining--;
+    if (burst.remaining > 0) placeTrade(burst.digit);
     else { burst = null; setStatus('Scanning…'); }
   }
 
@@ -419,7 +440,7 @@
     settings = readSettings();
     var err = validate(settings);
     if (err) { alert(err); return; }
-    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0;
+    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0; recoveryArmed = false;
     mg = S.newMoneyState(); totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
     log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · entry ' + settings.minPct + '–' + settings.threshold + '%' + (settings.singleDigitOnly ? ' (1 digit only)' : '') + ' · ' +
@@ -442,7 +463,7 @@
   $('clearAllBtn').onclick = function () {
     if (running && !confirm('Reset the P/L, runs and win/loss counters? The bot keeps running, and stop loss / take profit count from zero again.')) return;
     $('log').textContent = ''; $('trades').innerHTML = '';
-    totalProfit = 0; runs = 0; wins = 0; losses = 0; mg = S.newMoneyState();
+    totalProfit = 0; runs = 0; wins = 0; losses = 0; mg = S.newMoneyState(); recoveryArmed = false;
     renderStats();
   };
   $('stopBtn').onclick = function () { stop('Stopped by user'); };

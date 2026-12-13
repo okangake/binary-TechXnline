@@ -22,6 +22,7 @@
         stake: 1,
         martingaleMode: 'recover', // off | multiply | recover
         martingale: 2, // stake multiplier after a loss (multiply mode)
+        recoveryDigit: 'same', // martingale trade digit: same (as the lost trade) | coldest (lowest % now)
         maxStake: 50,
         stopLoss: 10,
         takeProfit: 5,
@@ -68,6 +69,21 @@
             return a.pct - b.pct;
         })[0];
         return res;
+    }
+
+    /* Digit with the lowest % in the sample right now (no range rules). */
+    function coldestDigit(digits, settings) {
+        return digitStats(digits.slice(-settings.sampleSize)).slice().sort(function (a, b) {
+            return a.pct - b.pct;
+        })[0];
+    }
+
+    /* True while a martingale recovery is in progress (losses not yet won back). */
+    function inRecovery(settings, mg) {
+        var mode = settings.martingaleMode;
+        if (mode === 'off' || mg.lastStake == null) return false;
+        if (mode === 'recover') return mg.debt > 0;
+        return !mg.lastWon;
     }
 
     function findSignal(digits, settings) {
@@ -211,6 +227,8 @@
         digitStats: digitStats,
         findSignal: findSignal,
         scan: scan,
+        coldestDigit: coldestDigit,
+        inRecovery: inRecovery,
         burstCheck: burstCheck,
         describeRange: describeRange,
         inEntryRange: inEntryRange,

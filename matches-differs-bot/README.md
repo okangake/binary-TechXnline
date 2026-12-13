@@ -23,6 +23,11 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
 - **Multiply by ×**: classic martingale (previous stake × multiplier). On Differs, doubling does not recover losses.
 - **Off**: always the base stake.
 
+After a loss, the martingale trade is placed on the **very next tick**, whatever the entry rules say
+(range, single-digit rule, digit above max %). It ends any runs in progress, and repeats after each loss until
+the losses are won back; then the bot returns to normal scanning. *Martingale digit* picks the digit:
+the same digit as the lost trade (default) or the coldest digit at that moment. Stop loss and max stake still apply.
+
 ## Editable settings (in the page, saved in your browser)
 Entry min/max %, single-digit rule, ticks analysed, runs per signal, duration (ticks), contract (Matches/Differs), stake,
 martingale multiplier (1 = off), max stake, stop loss, take profit, symbol, app ID.
