@@ -45,3 +45,21 @@ Test on a **demo account** first. Matches/Differs results are random, and no set
 
 The **Clear log**, **Clear trades** and **Clear all & reset stats** buttons tidy the screen; the last one also
 resets P/L and counters, so stop loss / take profit count from zero again.
+
+## Backtest (24 h of real V75 (1s) ticks, 86,412 ticks, Dec 2026)
+| What | Result |
+|---|---|
+| Differs win rate on the bot's signal (exactly one digit in 8.0–8.3%) | **89.84 %** (18,495 signals) |
+| Differs win rate on any digit, any time | 90.00 % |
+| Win rate needed to break even (Deriv pays 1.09 per 1.00 staked) | **91.74 %** |
+
+Digits are random and independent, so a "cold" digit is not less likely to come next, and each trade
+loses about 2 % of its stake on average. Martingale changes *how* you lose, not *whether*:
+unlimited auto-recover won small in 10 of 11 two-hour sessions, then lost ~160 in one, and over the
+whole day once needed a 21,529 stake.
+
+What keeps losses smallest (all adjustable in the page):
+- **Martingale off**, or **Max martingale trades = 1** (default) so a losing streak is capped.
+- **Stop after losses in a row** (default 3), a tight **Stop loss**, a modest **Take profit**.
+- **Fewer runs per signal** and the **minimum stake** — expected loss grows with every trade placed.
+- The **Win rate** box shows your live rate against the break-even rate.

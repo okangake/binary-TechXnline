@@ -26,7 +26,7 @@
   #startBtn { background:var(--green); } #stopBtn { background:var(--red); }
   button.small { flex:none; padding:4px 10px; font-size:12px; font-weight:500; background:#333; }
   button:disabled { opacity:.4; cursor:not-allowed; }
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
   .stat { background:#111; border-radius:6px; padding:10px; } .stat b { display:block; font-size:18px; }
   .stat small { color:var(--muted); }
   .digits { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin-top:6px; }
@@ -85,6 +85,9 @@
         <select id="martingaleMode"><option value="recover">Auto-recover losses</option><option value="multiply">Multiply by ×</option><option value="off">Off</option></select></label>
       <label><span>Martingale digit</span>
         <select id="recoveryDigit"><option value="same">Same digit as the loss</option><option value="coldest">Coldest digit now</option></select></label>
+      <label><span>Martingale duration (ticks)</span><input id="recoveryDuration" type="number" step="1" min="1" max="10"></label>
+      <label><span>Max martingale trades</span><input id="maxRecoverySteps" type="number" step="1" min="1"></label>
+      <label><span>Stop after losses in a row (0 = off)</span><input id="maxConsecLosses" type="number" step="1" min="0"></label>
       <label><span>Multiplier ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
       <label><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
       <label><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
@@ -104,6 +107,7 @@
         <div class="stat"><small>Total P/L</small><b id="pl">0.00</b></div>
         <div class="stat"><small>Runs</small><b id="runs">0</b></div>
         <div class="stat"><small>Won / Lost</small><b id="wl">0 / 0</b></div>
+        <div class="stat"><small>Win rate (break-even <span id="be">91.7</span>%)</small><b id="wr">–</b></div>
         <div class="stat"><small>Balance</small><b id="balance">–</b></div>
       </div>
     </div>
@@ -133,8 +137,8 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','recoveryDigit','martingale','maxStake','stopLoss','takeProfit'];
-  var NUMERIC = ['minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','recoveryDigit','recoveryDuration','maxRecoverySteps','maxConsecLosses','martingale','maxStake','stopLoss','takeProfit'];
+  var NUMERIC = ['recoveryDuration','maxRecoverySteps','maxConsecLosses','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -169,6 +173,9 @@
     if (s.runsPerSignal < 1) return 'Runs per signal must be at least 1.';
     if (s.duration < 1 || s.duration > 10) return 'Duration must be 1–10 ticks.';
     if (!(s.stake > 0)) return 'Stake must be positive.';
+    if (s.recoveryDuration < 1 || s.recoveryDuration > 10) return 'Martingale duration must be 1–10 ticks.';
+    if (s.martingaleMode !== 'off' && s.maxRecoverySteps < 1) return 'Max martingale trades must be at least 1.';
+    if (s.maxConsecLosses < 0) return 'Losses in a row must be 0 or more.';
     if (s.martingaleMode === 'multiply' && s.martingale < 1) return 'Multiplier must be 1 or more.';
     if (s.maxStake < s.stake) return 'Max stake must be at least the stake.';
     if (!(s.stopLoss > 0)) return 'Set a stop loss above 0.';
@@ -199,6 +206,10 @@
     $('pl').textContent = totalProfit.toFixed(2);
     $('pl').className = totalProfit > 0 ? 'win' : totalProfit < 0 ? 'loss' : '';
     $('runs').textContent = runs; $('wl').textContent = wins + ' / ' + losses;
+    var be = S.breakEvenWinRate(settings || S.DEFAULTS, mg);
+    $('be').textContent = be.toFixed(1);
+    $('wr').textContent = runs ? (wins / runs * 100).toFixed(1) + '%' : '–';
+    $('wr').className = !runs ? '' : (wins / runs * 100 >= be ? 'win' : 'loss');
   }
   function renderDigits() {
     var s = settings || readSettings();
@@ -350,7 +361,7 @@
 
   // ---------- strategy loop ----------
   var lastBlocked = '';
-  var recoveryArmed = false, lastTradedDigit = null;
+  var recoveryArmed = false, lastTradedDigit = null, mgSteps = 0, consecLosses = 0;
   function onTick() {
     if (!running || !ready) return;
     if (recoveryArmed) {
@@ -359,7 +370,8 @@
       recoveryArmed = false;
       var d = settings.recoveryDigit === 'coldest' ? S.coldestDigit(digits, settings).digit : lastTradedDigit;
       log('Martingale trade on digit ' + d + ' (entry rules ignored)');
-      placeTrade(d, 'Martingale', true);
+      mgSteps++;
+      placeTrade(d, 'Martingale ' + mgSteps + '/' + settings.maxRecoverySteps, true, settings.recoveryDuration);
       return;
     }
     if (burst) {
@@ -389,7 +401,7 @@
     placeTrade(burst.digit);
   }
 
-  function placeTrade(digit, label, skipChecks) {
+  function placeTrade(digit, label, skipChecks, duration) {
     var why = skipChecks ? null : S.burstCheck(digits, settings, digit);
     if (why) {
       log(why + ' – runs stopped, back to scanning');
@@ -404,7 +416,7 @@
     pendingTrade = { no: runs + 1, stake: stake, digit: digit, type: (settings.mode === 'MATCHES' ? 'Matches' : 'Differs') + (label ? ' (' + label + ')' : '') };
     setStatus(label ? label + ' – digit ' + digit + ' @ ' + stake.toFixed(2)
                     : 'Trading digit ' + digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
-    send(S.buyRequest(settings, digit, stake));
+    send(S.buyRequest(settings, digit, stake, duration));
   }
 
   function settle(c) {
@@ -420,6 +432,14 @@
         (settings.martingaleMode !== 'off' ? ' · next stake ' + S.nextStake(settings, mg).toFixed(2) : ''));
     busy = false;
     if (!running) return;
+    consecLosses = lastWon ? 0 : consecLosses + 1;
+    if (settings.maxConsecLosses > 0 && consecLosses >= settings.maxConsecLosses) { stop(consecLosses + ' losses in a row'); return; }
+    if (S.inRecovery(settings, mg) && mgSteps >= settings.maxRecoverySteps) {
+      // martingale used up: accept the loss and go back to the base stake
+      log('Martingale gave up after ' + mgSteps + ' trade(s) – loss of ' + mg.debt.toFixed(2) + ' accepted, back to base stake');
+      mg.debt = 0; mg.lastWon = true; mgSteps = 0;
+    }
+    if (!S.inRecovery(settings, mg)) mgSteps = 0;
     var reason = S.riskCheck(settings, totalProfit, S.nextStake(settings, mg));
     if (reason) { stop(reason); return; }
     if (S.inRecovery(settings, mg)) {
@@ -440,7 +460,7 @@
     settings = readSettings();
     var err = validate(settings);
     if (err) { alert(err); return; }
-    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0; recoveryArmed = false;
+    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0; recoveryArmed = false; mgSteps = 0; consecLosses = 0;
     mg = S.newMoneyState(); totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
     log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · entry ' + settings.minPct + '–' + settings.threshold + '%' + (settings.singleDigitOnly ? ' (1 digit only)' : '') + ' · ' +
@@ -463,7 +483,7 @@
   $('clearAllBtn').onclick = function () {
     if (running && !confirm('Reset the P/L, runs and win/loss counters? The bot keeps running, and stop loss / take profit count from zero again.')) return;
     $('log').textContent = ''; $('trades').innerHTML = '';
-    totalProfit = 0; runs = 0; wins = 0; losses = 0; mg = S.newMoneyState(); recoveryArmed = false;
+    totalProfit = 0; runs = 0; wins = 0; losses = 0; mg = S.newMoneyState(); recoveryArmed = false; mgSteps = 0; consecLosses = 0;
     renderStats();
   };
   $('stopBtn').onclick = function () { stop('Stopped by user'); };

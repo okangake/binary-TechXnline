@@ -22,9 +22,12 @@
         stake: 1,
         martingaleMode: 'recover', // off | multiply | recover
         martingale: 2, // stake multiplier after a loss (multiply mode)
+        recoveryDuration: 1, // ticks for martingale contracts
+        maxRecoverySteps: 1, // martingale trades per losing streak before the loss is accepted
+        maxConsecLosses: 3, // stop the bot after this many losses in a row (0 = off)
         recoveryDigit: 'same', // martingale trade digit: same (as the lost trade) | coldest (lowest % now)
-        maxStake: 50,
-        stopLoss: 10,
+        maxStake: 20,
+        stopLoss: 20,
         takeProfit: 5,
         currency: 'USD',
     };
@@ -79,6 +82,12 @@
     }
 
     /* True while a martingale recovery is in progress (losses not yet won back). */
+    /* Win rate needed to break even at the observed payout (profit per 1 staked). */
+    function breakEvenWinRate(settings, mg) {
+        var rate = mg.rate || defaultRate(settings.mode);
+        return 100 / (1 + rate);
+    }
+
     function inRecovery(settings, mg) {
         var mode = settings.martingaleMode;
         if (mode === 'off' || mg.lastStake == null) return false;
@@ -176,7 +185,7 @@
         return null;
     }
 
-    function buyRequest(settings, digit, stake) {
+    function buyRequest(settings, digit, stake, duration) {
         var symbolKey = settings.apiMode === 'legacy' ? 'symbol' : 'underlying_symbol';
         var req = {
             buy: 1,
@@ -186,7 +195,7 @@
                 basis: 'stake',
                 contract_type: contractType(settings.mode),
                 currency: settings.currency,
-                duration: settings.duration,
+                duration: duration || settings.duration,
                 duration_unit: 't',
                 barrier: String(digit),
             },
@@ -229,6 +238,7 @@
         scan: scan,
         coldestDigit: coldestDigit,
         inRecovery: inRecovery,
+        breakEvenWinRate: breakEvenWinRate,
         burstCheck: burstCheck,
         describeRange: describeRange,
         inEntryRange: inEntryRange,
