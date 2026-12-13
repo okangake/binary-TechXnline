@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matches / Differs Cold-Digit Bot – V75 (1s)</title>
+<style>
+  :root { --bg:#0e0e0e; --card:#1a1a1a; --line:#2c2c2c; --text:#eaeaea; --muted:#9a9a9a;
+          --red:#ff444f; --green:#4bb4b3; --win:#21c07a; --loss:#ff5a5f; --cold:#f5a623; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--red); }
+  #status { margin-left:auto; color:var(--muted); }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 20px; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  label { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; }
+  label span { color:var(--muted); }
+  input, select { width:150px; padding:6px 8px; background:#111; color:var(--text); border:1px solid var(--line); border-radius:5px; }
+  input[type=checkbox] { width:auto; }
+  input[type=password] { width:170px; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  button { flex:1; padding:10px; border:0; border-radius:6px; font-weight:600; cursor:pointer; color:#fff; }
+  #startBtn { background:var(--green); } #stopBtn { background:var(--red); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .stat { background:#111; border-radius:6px; padding:10px; } .stat b { display:block; font-size:18px; }
+  .stat small { color:var(--muted); }
+  .digits { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin-top:6px; }
+  .digit { background:#111; border:1px solid var(--line); border-radius:6px; text-align:center; padding:8px 0; }
+  .digit .d { font-size:20px; font-weight:700; } .digit .p { color:var(--muted); font-size:12px; }
+  .digit.cold { border-color:var(--cold); } .digit.cold .p { color:var(--cold); }
+  .digit.last { background:#2a2a2a; } .digit.target { outline:2px solid var(--red); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  th { color:var(--muted); font-weight:500; }
+  .win { color:var(--win); } .loss { color:var(--loss); }
+  #log { height:150px; overflow:auto; font:12px ui-monospace, monospace; color:var(--muted); background:#111; padding:8px; border-radius:6px; }
+  .warn { color:var(--cold); font-size:12px; margin-top:8px; }
+  .tablewrap { max-height:320px; overflow:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Matches / Differs <span>Cold-Digit</span> Bot</h1>
+  <div id="account">Not connected</div>
+  <div id="status">Idle</div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2>Settings (editable)</h2>
+      <label><span>API token</span><input id="token" type="password" placeholder="Deriv API token"></label>
+      <label><span>Remember token</span><input id="rememberToken" type="checkbox"></label>
+      <label><span>App ID</span><input id="appId"></label>
+      <label><span>Symbol</span>
+        <select id="symbol">
+          <option value="1HZ75V">Volatility 75 (1s)</option>
+          <option value="1HZ10V">Volatility 10 (1s)</option>
+          <option value="1HZ25V">Volatility 25 (1s)</option>
+          <option value="1HZ50V">Volatility 50 (1s)</option>
+          <option value="1HZ100V">Volatility 100 (1s)</option>
+          <option value="R_75">Volatility 75</option>
+        </select></label>
+      <label><span>Contract</span>
+        <select id="mode"><option value="DIFFERS">Differs</option><option value="MATCHES">Matches</option></select></label>
+      <label><span>Trigger % (≤)</span><input id="threshold" type="number" step="0.1" min="0" max="100"></label>
+      <label><span>Ticks analysed</span><input id="sampleSize" type="number" step="1" min="50" max="5000"></label>
+      <label><span>Runs per signal</span><input id="runsPerSignal" type="number" step="1" min="1"></label>
+      <label><span>Duration (ticks)</span><input id="duration" type="number" step="1" min="1" max="10"></label>
+      <label><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
+      <label><span>Martingale ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
+      <label><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
+      <label><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
+      <label><span>Take profit</span><input id="takeProfit" type="number" step="0.01" min="0"></label>
+      <div class="row">
+        <button id="startBtn">Start</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+      <div class="row"><button id="resetBtn" style="background:#333">Reset defaults</button></div>
+      <p class="warn">Test on a demo account first. You can change the settings while the bot is stopped.</p>
+    </div>
+  </section>
+
+  <section style="display:flex; flex-direction:column; gap:16px;">
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><small>Total P/L</small><b id="pl">0.00</b></div>
+        <div class="stat"><small>Runs</small><b id="runs">0</b></div>
+        <div class="stat"><small>Won / Lost</small><b id="wl">0 / 0</b></div>
+        <div class="stat"><small>Balance</small><b id="balance">–</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Digit frequency (last <span id="sampleLabel">1000</span> ticks) · last tick <span id="lastQuote">–</span></h2>
+      <div class="digits" id="digits"></div>
+    </div>
+
+    <div class="card">
+      <h2>Trades</h2>
+      <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Digit</th><th>Stake</th><th>Exit digit</th><th>Profit</th></tr></thead>
+        <tbody id="trades"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="card"><h2>Log</h2><div id="log"></div></div>
+  </section>
+</main>
+
+<script src="strategy.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.MDStrategy;
+  var FIELDS = ['appId','symbol','mode','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var NUMERIC = ['threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var STORE_KEY = 'md-bot-settings';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- settings ----------
+  function loadSettings() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) {}
+    var s = Object.assign({}, S.DEFAULTS, saved);
+    FIELDS.forEach(function (f) { $(f).value = s[f]; });
+    var tok = localStorage.getItem(STORE_KEY + '-token');
+    if (tok) { $('token').value = tok; $('rememberToken').checked = true; }
+  }
+  function readSettings() {
+    var s = Object.assign({}, S.DEFAULTS);
+    FIELDS.forEach(function (f) { s[f] = NUMERIC.indexOf(f) >= 0 ? Number($(f).value) : $(f).value; });
+    s.sampleSize = Math.round(s.sampleSize); s.runsPerSignal = Math.round(s.runsPerSignal); s.duration = Math.round(s.duration);
+    localStorage.setItem(STORE_KEY, JSON.stringify(s));
+    if ($('rememberToken').checked) localStorage.setItem(STORE_KEY + '-token', $('token').value.trim());
+    else localStorage.removeItem(STORE_KEY + '-token');
+    return s;
+  }
+  function validate(s) {
+    if (!$('token').value.trim()) return 'Enter your Deriv API token (Trade scope).';
+    if (!(s.threshold > 0 && s.threshold < 100)) return 'Trigger % must be between 0 and 100.';
+    if (s.sampleSize < 50) return 'Ticks analysed must be at least 50.';
+    if (s.runsPerSignal < 1) return 'Runs per signal must be at least 1.';
+    if (s.duration < 1 || s.duration > 10) return 'Duration must be 1–10 ticks.';
+    if (!(s.stake > 0)) return 'Stake must be positive.';
+    if (s.martingale < 1) return 'Martingale must be 1 or more (1 = off).';
+    if (s.maxStake < s.stake) return 'Max stake must be at least the stake.';
+    if (!(s.stopLoss > 0)) return 'Set a stop loss above 0.';
+    if (!(s.takeProfit > 0)) return 'Set a take profit above 0.';
+    return null;
+  }
+  function lockInputs(lock) {
+    FIELDS.concat(['token','rememberToken','resetBtn']).forEach(function (f) { $(f).disabled = lock; });
+    $('startBtn').disabled = lock; $('stopBtn').disabled = !lock;
+  }
+
+  // ---------- state ----------
+  var ws, pingTimer, settings;
+  var digits = [], pipSize = 2;
+  var running = false, busy = false;
+  var burst = null;          // { digit, remaining }
+  var lastStake = null, lastWon = true;
+  var totalProfit = 0, runs = 0, wins = 0, losses = 0;
+  var pendingTrade = null;   // { no, stake, digit, type }
+
+  // ---------- ui helpers ----------
+  function log(msg) {
+    var el = $('log'), t = new Date().toLocaleTimeString();
+    el.textContent = '[' + t + '] ' + msg + '\n' + el.textContent.slice(0, 20000);
+  }
+  function setStatus(msg) { $('status').textContent = msg; }
+  function renderStats() {
+    $('pl').textContent = totalProfit.toFixed(2);
+    $('pl').className = totalProfit > 0 ? 'win' : totalProfit < 0 ? 'loss' : '';
+    $('runs').textContent = runs; $('wl').textContent = wins + ' / ' + losses;
+  }
+  function renderDigits() {
+    var s = settings || readSettings();
+    var sample = digits.slice(-s.sampleSize);
+    var stats = S.digitStats(sample);
+    var last = digits[digits.length - 1];
+    $('sampleLabel').textContent = sample.length;
+    $('digits').innerHTML = stats.map(function (st) {
+      var cls = 'digit' + (st.pct <= s.threshold && sample.length ? ' cold' : '') + (st.digit === last ? ' last' : '') +
+                (burst && burst.digit === st.digit ? ' target' : '');
+      return '<div class="' + cls + '"><div class="d">' + st.digit + '</div><div class="p">' + st.pct.toFixed(1) + '%</div></div>';
+    }).join('');
+  }
+  function addTradeRow(t, exitDigit, profit) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + t.no + '</td><td>' + new Date().toLocaleTimeString() + '</td><td>' + t.type + '</td><td>' + t.digit +
+      '</td><td>' + t.stake.toFixed(2) + '</td><td>' + (exitDigit == null ? '–' : exitDigit) + '</td><td class="' +
+      (profit >= 0 ? 'win' : 'loss') + '">' + profit.toFixed(2) + '</td>';
+    $('trades').prepend(tr);
+  }
+
+  // ---------- websocket ----------
+  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+  function connect() {
+    ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=' + encodeURIComponent(settings.appId));
+    setStatus('Connecting…');
+    ws.onopen = function () { send({ authorize: $('token').value.trim() }); };
+    ws.onclose = function () {
+      clearInterval(pingTimer);
+      if (running) { log('Connection closed – reconnecting in 3s'); busy = false; pendingTrade = null; setTimeout(function(){ if (running) connect(); }, 3000); }
+    };
+    ws.onerror = function () { log('WebSocket error'); };
+    ws.onmessage = function (ev) { handle(JSON.parse(ev.data)); };
+    clearInterval(pingTimer);
+    pingTimer = setInterval(function () { send({ ping: 1 }); }, 30000);
+  }
+
+  function handle(msg) {
+    if (msg.error) {
+      log('Error (' + msg.msg_type + '): ' + msg.error.message);
+      if (msg.msg_type === 'authorize') { stop('Authorization failed'); return; }
+      if (msg.msg_type === 'buy') { busy = false; pendingTrade = null; burst = null; setStatus('Scanning…'); }
+      return;
+    }
+    switch (msg.msg_type) {
+      case 'authorize':
+        settings.currency = msg.authorize.currency || 'USD';
+        $('account').textContent = msg.authorize.loginid + ' (' + settings.currency + ')' + (msg.authorize.is_virtual ? ' · DEMO' : ' · REAL');
+        $('balance').textContent = Number(msg.authorize.balance).toFixed(2);
+        send({ balance: 1, subscribe: 1 });
+        send({ ticks_history: settings.symbol, end: 'latest', count: Math.max(settings.sampleSize, 100), style: 'ticks', subscribe: 1 });
+        setStatus('Loading ticks…');
+        break;
+      case 'balance':
+        $('balance').textContent = Number(msg.balance.balance).toFixed(2);
+        break;
+      case 'history':
+        pipSize = msg.pip_size != null ? msg.pip_size : pipSize;
+        digits = msg.history.prices.map(function (p) { return S.lastDigit(p, pipSize); });
+        log('Loaded ' + digits.length + ' ticks for ' + settings.symbol);
+        setStatus('Scanning…'); renderDigits();
+        break;
+      case 'tick':
+        if (msg.tick.pip_size != null) pipSize = msg.tick.pip_size;
+        digits.push(S.lastDigit(msg.tick.quote, pipSize));
+        if (digits.length > settings.sampleSize * 2) digits = digits.slice(-settings.sampleSize);
+        $('lastQuote').textContent = Number(msg.tick.quote).toFixed(pipSize);
+        onTick();
+        renderDigits();
+        break;
+      case 'buy':
+        pendingTrade.id = msg.buy.contract_id;
+        log('Bought #' + pendingTrade.no + ' ' + pendingTrade.type + ' ' + pendingTrade.digit + ' @ ' + pendingTrade.stake.toFixed(2) + ' (id ' + msg.buy.contract_id + ')');
+        send({ proposal_open_contract: 1, contract_id: msg.buy.contract_id, subscribe: 1 });
+        break;
+      case 'proposal_open_contract':
+        var c = msg.proposal_open_contract;
+        if (c && c.is_sold && pendingTrade && String(c.contract_id) === String(pendingTrade.id)) {
+          if (msg.subscription) send({ forget: msg.subscription.id });
+          settle(c);
+        }
+        break;
+    }
+  }
+
+  // ---------- strategy loop ----------
+  function onTick() {
+    if (!running || busy) return;
+    if (burst && burst.remaining > 0) return; // a run is being placed
+    var sig = S.findSignal(digits, settings);
+    if (!sig) return;
+    burst = { digit: sig.digit, remaining: settings.runsPerSignal };
+    log('Signal: digit ' + sig.digit + ' at ' + sig.pct.toFixed(2) + '% (≤ ' + settings.threshold + '%) → ' + settings.runsPerSignal + ' runs');
+    placeTrade();
+  }
+
+  function placeTrade() {
+    var stake = S.nextStake(settings, lastStake, lastWon);
+    var reason = S.riskCheck(settings, totalProfit, stake);
+    if (reason) { stop(reason); return; }
+    busy = true;
+    pendingTrade = { no: runs + 1, stake: stake, digit: burst.digit, type: settings.mode === 'MATCHES' ? 'Matches' : 'Differs' };
+    lastStake = stake;
+    setStatus('Trading digit ' + burst.digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
+    send(S.buyRequest(settings, burst.digit, stake));
+  }
+
+  function settle(c) {
+    var t = pendingTrade; pendingTrade = null;
+    var profit = Number(c.profit);
+    var exitDigit = c.exit_tick_display_value != null ? Number(String(c.exit_tick_display_value).slice(-1)) : null;
+    totalProfit = Math.round((totalProfit + profit) * 100) / 100;
+    runs++; lastWon = profit > 0; if (lastWon) wins++; else losses++;
+    addTradeRow(t, exitDigit, profit); renderStats();
+    log((lastWon ? 'WON ' : 'LOST ') + profit.toFixed(2) + ' · total ' + totalProfit.toFixed(2));
+    busy = false;
+    if (!running || !burst) return;
+    burst.remaining--;
+    var reason = S.riskCheck(settings, totalProfit, S.nextStake(settings, lastStake, lastWon));
+    if (reason) { stop(reason); return; }
+    if (burst.remaining > 0) placeTrade();
+    else { burst = null; setStatus('Scanning…'); }
+  }
+
+  // ---------- controls ----------
+  function start() {
+    settings = readSettings();
+    var err = validate(settings);
+    if (err) { alert(err); return; }
+    running = true; busy = false; burst = null; pendingTrade = null;
+    lastStake = null; lastWon = true; totalProfit = 0; runs = 0; wins = 0; losses = 0;
+    $('trades').innerHTML = ''; renderStats(); lockInputs(true);
+    log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · trigger ≤ ' + settings.threshold + '% · ' +
+        settings.runsPerSignal + ' runs × ' + settings.duration + ' ticks · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);
+    connect();
+  }
+  function stop(reason) {
+    running = false; burst = null;
+    log('Bot stopped' + (reason ? ': ' + reason : ''));
+    setStatus('Stopped' + (reason ? ' – ' + reason : ''));
+    lockInputs(false);
+    clearInterval(pingTimer);
+    // let an open contract finish reporting, then close
+    setTimeout(function () { if (!running && ws) ws.close(); }, pendingTrade ? 8000 : 0);
+  }
+
+  $('startBtn').onclick = start;
+  $('stopBtn').onclick = function () { stop('Stopped by user'); };
+  $('resetBtn').onclick = function () { localStorage.removeItem(STORE_KEY); loadSettings(); FIELDS.forEach(function (f) { $(f).value = S.DEFAULTS[f]; }); };
+  FIELDS.forEach(function (f) { $(f).addEventListener('change', function () { if (!running) { settings = readSettings(); renderDigits(); } }); });
+
+  loadSettings(); renderDigits(); renderStats();
+})();
+</script>
+</body>
+</html>
