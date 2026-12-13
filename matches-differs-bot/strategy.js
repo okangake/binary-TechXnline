@@ -7,7 +7,7 @@
 
     var DEFAULTS = {
         apiMode: 'new', // 'new' = api.derivws.com (PAT token), 'legacy' = ws.derivws.com v3
-        appId: '1089',
+        appId: '35e6sAxkFgPau44lcsknF', // your app registered at developers.deriv.com
         accountType: 'demo', // demo | real (new API)
         accountId: '', // optional: force a specific account id (new API)
         symbol: '1HZ75V', // Volatility 75 (1s) Index
@@ -15,6 +15,7 @@
         threshold: 8.3, // trigger when a digit appears <= this % of the sample
         sampleSize: 1000, // how many recent ticks to analyse
         runsPerSignal: 5, // trades fired per detection
+        stopAboveTrigger: true, // end the runs early once the digit rises above the trigger %
         duration: 2, // ticks
         stake: 1,
         martingale: 1, // stake multiplier after a loss (1 = off)
@@ -50,6 +51,11 @@
             return a.pct - b.pct;
         });
         return cold[0];
+    }
+
+    /* Current % of one digit in the analysed sample. */
+    function digitPct(digits, digit, sampleSize) {
+        return digitStats(digits.slice(-sampleSize))[digit].pct;
     }
 
     function contractType(mode) {
@@ -126,6 +132,7 @@
         lastDigit: lastDigit,
         digitStats: digitStats,
         findSignal: findSignal,
+        digitPct: digitPct,
         contractType: contractType,
         nextStake: nextStake,
         riskCheck: riskCheck,
