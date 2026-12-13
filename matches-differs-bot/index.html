@@ -78,7 +78,9 @@
       <label><span>Stop runs when digit &gt; trigger %</span><input id="stopAboveTrigger" type="checkbox"></label>
       <label><span>Duration (ticks)</span><input id="duration" type="number" step="1" min="1" max="10"></label>
       <label><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
-      <label><span>Martingale ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
+      <label><span>Martingale</span>
+        <select id="martingaleMode"><option value="recover">Auto-recover losses</option><option value="multiply">Multiply by ×</option><option value="off">Off</option></select></label>
+      <label><span>Multiplier ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
       <label><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
       <label><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
       <label><span>Take profit</span><input id="takeProfit" type="number" step="0.01" min="0"></label>
@@ -125,7 +127,7 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','martingale','maxStake','stopLoss','takeProfit'];
   var NUMERIC = ['threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
@@ -158,7 +160,7 @@
     if (s.runsPerSignal < 1) return 'Runs per signal must be at least 1.';
     if (s.duration < 1 || s.duration > 10) return 'Duration must be 1–10 ticks.';
     if (!(s.stake > 0)) return 'Stake must be positive.';
-    if (s.martingale < 1) return 'Martingale must be 1 or more (1 = off).';
+    if (s.martingaleMode === 'multiply' && s.martingale < 1) return 'Multiplier must be 1 or more.';
     if (s.maxStake < s.stake) return 'Max stake must be at least the stake.';
     if (!(s.stopLoss > 0)) return 'Set a stop loss above 0.';
     if (!(s.takeProfit > 0)) return 'Set a take profit above 0.';
@@ -174,7 +176,7 @@
   var digits = [], pipSize = 2;
   var running = false, busy = false, ready = false, buyErrors = 0;
   var burst = null;          // { digit, remaining }
-  var lastStake = null, lastWon = true;
+  var mg = S.newMoneyState();
   var totalProfit = 0, runs = 0, wins = 0, losses = 0;
   var pendingTrade = null;   // { no, stake, digit, type }
 
@@ -357,12 +359,11 @@
         return;
       }
     }
-    var stake = S.nextStake(settings, lastStake, lastWon);
+    var stake = S.nextStake(settings, mg);
     var reason = S.riskCheck(settings, totalProfit, stake);
     if (reason) { stop(reason); return; }
     busy = true;
     pendingTrade = { no: runs + 1, stake: stake, digit: burst.digit, type: settings.mode === 'MATCHES' ? 'Matches' : 'Differs' };
-    lastStake = stake;
     setStatus('Trading digit ' + burst.digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
     send(S.buyRequest(settings, burst.digit, stake));
   }
@@ -372,13 +373,16 @@
     var profit = Number(c.profit);
     var exitDigit = S.exitDigit(c, pipSize);
     totalProfit = Math.round((totalProfit + profit) * 100) / 100;
-    runs++; lastWon = profit > 0; if (lastWon) wins++; else losses++;
+    S.recordResult(mg, t.stake, profit);
+    var lastWon = mg.lastWon;
+    runs++; if (lastWon) wins++; else losses++;
     addTradeRow(t, exitDigit, profit); renderStats();
-    log((lastWon ? 'WON ' : 'LOST ') + profit.toFixed(2) + ' · total ' + totalProfit.toFixed(2));
+    log((lastWon ? 'WON ' : 'LOST ') + profit.toFixed(2) + ' · total ' + totalProfit.toFixed(2) +
+        (settings.martingaleMode !== 'off' ? ' · next stake ' + S.nextStake(settings, mg).toFixed(2) : ''));
     busy = false;
     if (!running || !burst) return;
     burst.remaining--;
-    var reason = S.riskCheck(settings, totalProfit, S.nextStake(settings, lastStake, lastWon));
+    var reason = S.riskCheck(settings, totalProfit, S.nextStake(settings, mg));
     if (reason) { stop(reason); return; }
     if (burst.remaining > 0) placeTrade();
     else { burst = null; setStatus('Scanning…'); }
@@ -390,7 +394,7 @@
     var err = validate(settings);
     if (err) { alert(err); return; }
     running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0;
-    lastStake = null; lastWon = true; totalProfit = 0; runs = 0; wins = 0; losses = 0;
+    mg = S.newMoneyState(); totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
     log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · trigger ≤ ' + settings.threshold + '% · ' +
         settings.runsPerSignal + ' runs × ' + settings.duration + ' ticks · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);

@@ -15,6 +15,13 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
 5. **Stop loss** and **take profit** apply to session P/L. The stop loss is strict: a trade whose stake
    could push the loss past the limit is never placed.
 
+## Martingale
+- **Auto-recover losses** (default): after a loss, the next stake is sized so that one win pays back every
+  unrecovered loss plus a normal profit. Differs pays only ~9.5% of the stake, so recovering a 1.00 loss needs
+  about an 11.50 stake, and a second loss in a row needs about 130. Set **Max stake** and **Stop loss** with that in mind.
+- **Multiply by ×**: classic martingale (previous stake × multiplier). On Differs, doubling does not recover losses.
+- **Off**: always the base stake.
+
 ## Editable settings (in the page, saved in your browser)
 Trigger %, ticks analysed, runs per signal, duration (ticks), contract (Matches/Differs), stake,
 martingale multiplier (1 = off), max stake, stop loss, take profit, symbol, app ID.

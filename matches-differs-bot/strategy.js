@@ -18,7 +18,8 @@
         stopAboveTrigger: true, // end the runs early once the digit rises above the trigger %
         duration: 2, // ticks
         stake: 1,
-        martingale: 1, // stake multiplier after a loss (1 = off)
+        martingaleMode: 'recover', // off | multiply | recover
+        martingale: 2, // stake multiplier after a loss (multiply mode)
         maxStake: 50,
         stopLoss: 10,
         takeProfit: 5,
@@ -66,9 +67,46 @@
         return Math.round(n * 100) / 100;
     }
 
-    function nextStake(settings, lastStake, lastWon) {
-        if (lastStake == null || lastWon) return round2(settings.stake);
-        return round2(Math.min(lastStake * settings.martingale, settings.maxStake));
+    /* Default profit per 1 unit staked when no win has been seen yet. */
+    function defaultRate(mode) {
+        return mode === 'MATCHES' ? 8.0 : 0.095;
+    }
+
+    function newMoneyState() {
+        return { lastStake: null, lastWon: true, debt: 0, rate: null };
+    }
+
+    /* Record a settled trade: unrecovered losses (debt) and the observed payout rate. */
+    function recordResult(mg, stake, profit) {
+        mg.lastStake = stake;
+        mg.lastWon = profit > 0;
+        if (profit > 0) {
+            mg.rate = profit / stake;
+            mg.debt = Math.max(0, round2(mg.debt - profit));
+        } else {
+            mg.debt = round2(mg.debt - profit);
+        }
+        return mg;
+    }
+
+    /*
+     * off      – always the base stake
+     * multiply – after a loss, previous stake × martingale; back to base after a win
+     * recover  – after losses, the stake whose win pays back every unrecovered loss
+     *            plus the normal profit of a base-stake win
+     */
+    function nextStake(settings, mg) {
+        var base = settings.stake;
+        var mode = settings.martingaleMode || 'multiply';
+        if (mode === 'off' || mg.lastStake == null) return round2(base);
+        if (mode === 'multiply') {
+            if (mg.lastWon) return round2(base);
+            return round2(Math.min(mg.lastStake * settings.martingale, settings.maxStake));
+        }
+        if (mg.debt <= 0) return round2(base);
+        var rate = mg.rate || defaultRate(settings.mode);
+        var need = Math.ceil(((mg.debt + base * rate) / rate) * 100) / 100;
+        return round2(Math.min(Math.max(need, base), settings.maxStake));
     }
 
     /*
@@ -135,6 +173,8 @@
         digitPct: digitPct,
         contractType: contractType,
         nextStake: nextStake,
+        newMoneyState: newMoneyState,
+        recordResult: recordResult,
         riskCheck: riskCheck,
         buyRequest: buyRequest,
         pickAccount: pickAccount,
