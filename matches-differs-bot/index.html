@@ -9,6 +9,10 @@
           --red:#ff444f; --green:#4bb4b3; --win:#21c07a; --loss:#ff5a5f; --cold:#f5a623; }
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  .sitenav { display:flex; align-items:center; gap:6px; padding:0 20px; height:52px; border-bottom:1px solid var(--line); background:#0b0b0b; position:sticky; top:0; z-index:5; overflow-x:auto; }
+  .sitenav .brand { font-weight:800; color:var(--text); text-decoration:none; margin-right:auto; white-space:nowrap; } .sitenav .brand span { color:var(--red); }
+  .sitenav a.l { color:var(--muted); text-decoration:none; padding:7px 11px; border-radius:7px; font-size:14px; white-space:nowrap; }
+  .sitenav a.l:hover, .sitenav a.l.on { color:var(--text); background:var(--card); }
   header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
   header h1 { font-size:18px; margin:0; } header h1 span { color:var(--red); }
   #status { margin-left:auto; color:var(--muted); }
@@ -44,6 +48,13 @@
 </style>
 </head>
 <body>
+<nav class="sitenav">
+  <a class="brand" href="../">TechXnline <span>Bots</span></a>
+  <a class="l" href="../">Home</a>
+  <a class="l on" href="./">Differs bot</a>
+  <a class="l" href="../strategy-research/">Strategy research</a>
+  <a class="l" href="../#setup">Setup guide</a>
+</nav>
 <header>
   <h1>Matches / Differs <span>Cold-Digit</span> Bot</h1>
   <div id="account">Not connected</div>

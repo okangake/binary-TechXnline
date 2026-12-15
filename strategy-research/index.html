@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Even/Odd &amp; Over/Under strategy research – TechXnline Bots</title>
+<meta name="description" content="131 Even/Odd and Over/Under strategies backtested on 6.05M real ticks from Deriv's 1-second Volatility indices.">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="../">TechXnline <span>Bots</span></a>
+    <button class="menu-btn" aria-label="Open menu" onclick="document.getElementById('nav').classList.toggle('open')">☰</button>
+    <ul>
+      <li><a href="../">Home</a></li>
+      <li><a href="./" aria-current="page">Strategy research</a></li>
+      <li><a href="../#setup">Setup guide</a></li>
+      <li><a href="../#risk">Risk</a></li>
+      <li><a class="cta" href="../matches-differs-bot/">Open the bot</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="wrap doc">
+  <aside class="toc">
+    <p>On this page</p>
+    <a href="#summary">Summary</a>
+    <a href="#contracts">Cheapest contracts</a>
+    <a href="#strategies">Strategies tested</a>
+    <a href="#unseen">Test on unseen data</a>
+    <a href="#digits">Are digits random?</a>
+    <a href="#advice">What to do with this</a>
+    <a href="#method">How it was tested</a>
+  </aside>
+
+  <article>
+    <section id="summary">
+      <span class="eyebrow">Strategy research · 1 Dec 2026 – 15 Dec 2026</span>
+      <h1>Even/Odd and Over/Under: what two weeks of real ticks show</h1>
+      <p>We downloaded every tick of Deriv's five 1-second Volatility indices (V10, V25, V50, V75 and V100) from 1 Dec 2026 to 15 Dec 2026: <b>6,049,727 ticks</b>. We then backtested <b>131 Even/Odd and Over/Under strategies</b> on each index, about 137 million simulated trades in total.</p>
+      <p class="verdict">No strategy beat chance. Of 641 strategy-and-index combinations, <b>0</b> made money in both halves of the data, and every strategy family lost about as much as buying the contract blindly.</p>
+      <div class="stats" style="margin-top:22px">
+        <div class="stat"><b>6.05M</b><span>real ticks, two weeks, 5 indices</span></div>
+        <div class="stat"><b>0 / 641</b><span>combinations profitable in both halves</span></div>
+        <div class="stat"><b>−1.6%</b><span>Over 1 / Under 8: the cheapest contracts</span></div>
+        <div class="stat"><b>−2.5%</b><span>Even / Odd, per trade on average</span></div>
+      </div>
+    </section>
+
+    <section id="contracts">
+      <h2>Which contracts cost least</h2>
+      <p>Each contract pays a fixed amount if it wins. Comparing that payout with the true chance of winning gives the average result per trade, the built-in cost of playing. Payouts were taken from Deriv's live prices on 15 December 2026 (1.00 stake, 1 tick). The "Seen in data" column is the win rate across all 6,049,727 ticks.</p>
+      <div class="table-wrap"><table><thead><tr><th>Contract</th><th>Payout per 1.00</th><th>Win rate needed</th><th>Real win chance</th><th>Seen in data</th><th>Average result per trade</th></tr></thead><tbody>
+<tr class="best"><td>Over 1</td><td>1.23</td><td>81.3%</td><td>80%</td><td>80.0%</td><td class="neg">-1.6%</td></tr>
+<tr class="best"><td>Under 8</td><td>1.23</td><td>81.3%</td><td>80%</td><td>80.0%</td><td class="neg">-1.6%</td></tr>
+<tr><td>Over 0</td><td>1.09</td><td>91.7%</td><td>90%</td><td>90.0%</td><td class="neg">-1.9%</td></tr>
+<tr><td>Under 9</td><td>1.09</td><td>91.7%</td><td>90%</td><td>90.0%</td><td class="neg">-1.9%</td></tr>
+<tr><td>Over 2</td><td>1.40</td><td>71.4%</td><td>70%</td><td>70.0%</td><td class="neg">-2.0%</td></tr>
+<tr><td>Under 7</td><td>1.40</td><td>71.4%</td><td>70%</td><td>70.0%</td><td class="neg">-2.0%</td></tr>
+<tr><td>Over 3</td><td>1.63</td><td>61.3%</td><td>60%</td><td>60.0%</td><td class="neg">-2.2%</td></tr>
+<tr><td>Under 6</td><td>1.63</td><td>61.3%</td><td>60%</td><td>60.0%</td><td class="neg">-2.2%</td></tr>
+<tr><td>Even</td><td>1.95</td><td>51.3%</td><td>50%</td><td>50.0%</td><td class="neg">-2.5%</td></tr>
+<tr><td>Odd</td><td>1.95</td><td>51.3%</td><td>50%</td><td>50.0%</td><td class="neg">-2.5%</td></tr>
+<tr><td>Over 4</td><td>1.95</td><td>51.3%</td><td>50%</td><td>50.0%</td><td class="neg">-2.5%</td></tr>
+<tr><td>Under 5</td><td>1.95</td><td>51.3%</td><td>50%</td><td>50.0%</td><td class="neg">-2.5%</td></tr>
+<tr><td>Over 5</td><td>2.43</td><td>41.2%</td><td>40%</td><td>40.0%</td><td class="neg">-2.8%</td></tr>
+<tr><td>Under 4</td><td>2.43</td><td>41.2%</td><td>40%</td><td>40.0%</td><td class="neg">-2.8%</td></tr>
+<tr><td>Over 6</td><td>3.21</td><td>31.2%</td><td>30%</td><td>30.0%</td><td class="neg">-3.7%</td></tr>
+<tr><td>Under 3</td><td>3.21</td><td>31.2%</td><td>30%</td><td>30.0%</td><td class="neg">-3.7%</td></tr>
+<tr><td>Over 7</td><td>4.72</td><td>21.2%</td><td>20%</td><td>20.0%</td><td class="neg">-5.6%</td></tr>
+<tr><td>Under 2</td><td>4.72</td><td>21.2%</td><td>20%</td><td>20.0%</td><td class="neg">-5.6%</td></tr>
+<tr><td>Over 8</td><td>8.93</td><td>11.2%</td><td>10%</td><td>10.0%</td><td class="neg">-10.7%</td></tr>
+<tr><td>Under 1</td><td>8.93</td><td>11.2%</td><td>10%</td><td>10.0%</td><td class="neg">-10.7%</td></tr>
+</tbody></table>
+</div>
+      <p><b>Over 1 and Under 8</b> (highlighted) lose the least, about 1.6% of the stake per trade. Even/Odd costs about 2.5%. Long-shot contracts such as Over 8 or Under 1 cost over 10%, even though they pay 8.93×.</p>
+    </section>
+
+    <section id="strategies">
+      <h2>Strategies tested</h2>
+      <p>These are the popular "patterns" traders use: betting against or with streaks, waiting for one side to fall behind, reacting to the last digit, and waiting for runs of low or high digits before Over/Under. Each was tested with several settings (streak length 3–8, windows of 20–100 ticks, thresholds) on all five indices.</p>
+      <div class="table-wrap"><table><thead><tr><th>Strategy family</th><th>Variants × indices</th><th>Simulated trades</th><th>Average result</th><th>Best variant</th><th>Worst variant</th></tr></thead><tbody>
+<tr><td>Even/Odd: bet against a streak (after 3–8 in a row)</td><td>30</td><td>2,967,778</td><td class="neg">-2.28%</td><td>-1.64%</td><td class="neg">-2.66%</td></tr>
+<tr><td>Even/Odd: bet with a streak</td><td>30</td><td>2,967,778</td><td class="neg">-2.72%</td><td>-2.34%</td><td class="neg">-3.36%</td></tr>
+<tr><td>Even/Odd: "catch-up" when one side is behind</td><td>28</td><td>3,426,947</td><td class="neg">-2.47%</td><td>-0.14%</td><td class="neg">-3.22%</td></tr>
+<tr><td>Even/Odd: follow the side that is ahead</td><td>28</td><td>3,426,947</td><td class="neg">-2.53%</td><td>-1.78%</td><td class="neg">-4.86%</td></tr>
+<tr><td>Even/Odd: based on the last digit</td><td>100</td><td>12,090,942</td><td class="neg">-2.50%</td><td>-1.86%</td><td class="neg">-3.14%</td></tr>
+<tr><td>Over/Under: after a run of low/high digits</td><td>80</td><td>5,111,792</td><td class="neg">-2.14%</td><td>-0.93%</td><td class="neg">-3.85%</td></tr>
+<tr><td>Over/Under: when low/high digits are rare or frequent</td><td>146</td><td>28,637,931</td><td class="neg">-2.08%</td><td>-0.14%</td><td class="neg">-4.86%</td></tr>
+<tr><td>Over/Under: based on the last digit</td><td>200</td><td>24,181,884</td><td class="neg">-1.79%</td><td>-1.30%</td><td class="neg">-2.33%</td></tr>
+</tbody></table>
+</div>
+      <p>Every family lands close to the cost of the contracts it uses (−1.6% to −2.5%). The occasional "best variant" near zero is the luckiest of dozens of tries, as the next section shows.</p>
+    </section>
+
+    <section id="unseen">
+      <h2>The real test: unseen data</h2>
+      <p>With hundreds of combinations, some will look good by luck alone. So for each index we picked the strategy that did best on the <b>first half</b> of the two weeks, then checked it on the <b>second half</b>, which it had never seen.</p>
+      <div class="table-wrap"><table><thead><tr><th>Index</th><th>Best strategy on the first half</th><th>First half</th><th>Second half (unseen)</th></tr></thead><tbody>
+<tr><td>V10 (1s)</td><td>after 3 digits >=8 in a row, bet UNDER 8</td><td>-0.89%</td><td class="neg">-1.64%</td></tr>
+<tr><td>V25 (1s)</td><td>after 8 same parity in a row, bet the OPPOSITE</td><td>-0.39%</td><td class="neg">-4.29%</td></tr>
+<tr><td>V50 (1s)</td><td>after 4 digits >=7 in a row, bet UNDER 7</td><td>-0.46%</td><td class="neg">-2.51%</td></tr>
+<tr><td>V75 (1s)</td><td>after 7 same parity in a row, bet the OPPOSITE</td><td>-0.42%</td><td class="neg">-3.05%</td></tr>
+<tr><td>V100 (1s)</td><td>after last digit 6, bet OVER 1</td><td>-1.19%</td><td class="neg">-1.93%</td></tr>
+</tbody></table>
+</div>
+      <p>Every "winner" lost on the second half. A real edge would hold up; these were noise.</p>
+    </section>
+
+    <section id="digits">
+      <h2>Are the digits random?</h2>
+      <p>Each digit's share of all ticks, per index. A fair random digit would sit at 10%.</p>
+      <div class="table-wrap"><table><thead><tr><th>Index</th><th>Ticks</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead><tbody>
+<tr><td>V10 (1s)</td><td>1,209,946</td><td>9.99</td><td>10.00</td><td>10.02</td><td>9.96</td><td>10.00</td><td>9.97</td><td>10.02</td><td>10.02</td><td>10.00</td><td>10.00</td></tr>
+<tr><td>V25 (1s)</td><td>1,209,946</td><td>10.01</td><td>9.98</td><td>9.99</td><td>10.04</td><td>9.98</td><td>10.00</td><td>10.03</td><td>10.01</td><td>9.99</td><td>9.96</td></tr>
+<tr><td>V50 (1s)</td><td>1,209,946</td><td>10.02</td><td>10.01</td><td>10.00</td><td>10.01</td><td>10.02</td><td>9.97</td><td>10.03</td><td>9.99</td><td>9.94</td><td>10.00</td></tr>
+<tr><td>V75 (1s)</td><td>1,209,944</td><td>10.01</td><td>9.98</td><td>9.96</td><td>10.08</td><td>10.00</td><td>9.96</td><td>10.01</td><td>10.03</td><td>10.00</td><td>9.96</td></tr>
+<tr><td>V100 (1s)</td><td>1,209,945</td><td>10.00</td><td>10.02</td><td>9.96</td><td>9.99</td><td>9.97</td><td>9.98</td><td>10.02</td><td>10.01</td><td>10.06</td><td>10.00</td></tr>
+</tbody></table>
+</div>
+      <p>Every digit lands within a few tenths of 10%, and past digits don't predict the next one. Streaks, "cold" digits and lopsided Even/Odd counts are what randomness normally looks like.</p>
+    </section>
+
+    <section id="advice">
+      <h2>What to do with this</h2>
+      <ul>
+        <li><b>Treat any digit strategy as paying a fee per trade.</b> The fewer and smaller the trades, the smaller the total cost.</li>
+        <li><b>If you do trade digits, Over 1 / Under 8 is the cheapest.</b> It loses about 1.6% per trade, against 2.5% for Even/Odd.</li>
+        <li><b>Martingale doesn't fix the cost.</b> It turns many small wins into rare, very large losses. If you use it, cap it (the bot's <i>Max martingale trades</i>).</li>
+        <li><b>Always set a stop loss and take profit</b>, and test on the demo account first.</li>
+        <li><b>Be wary of "90% win rate" claims.</b> Differs, Over 0 and Under 9 do win about 90% of the time, but the payout is priced so that still loses about 2% per trade.</li>
+      </ul>
+      <p><a class="btn btn-primary" href="../matches-differs-bot/">Open the bot</a> <a class="btn btn-ghost" href="../#setup">Setup guide</a></p>
+    </section>
+
+    <section id="method">
+      <h2>How it was tested</h2>
+      <ul>
+        <li><b>Data:</b> every tick from Deriv's public API (<code>ticks_history</code>), 1 Dec 2026 – 15 Dec 2026, for 1HZ10V, 1HZ25V, 1HZ50V, 1HZ75V and 1HZ100V. Last digit = the price to 2 decimals.</li>
+        <li><b>Trades:</b> 1-tick contracts. A signal on a tick buys straight after it, so the entry spot is the next tick and the result is decided by the tick after that.</li>
+        <li><b>Payouts:</b> Deriv's live prices for a 1.00 stake (Even/Odd 1.95; Over 0–8: 1.09, 1.23, 1.40, 1.63, 1.95, 2.43, 3.21, 4.72, 8.93; Under is the mirror image).</li>
+        <li><b>Fairness check:</b> strategies were ranked on the first half of each index's data and judged on the second half.</li>
+        <li><b>Limits:</b> two weeks is a large sample (each strategy has thousands of trades), but it's still one period. The scripts are in <code>strategy-research/tools/</code>, so the study can be re-run on fresh data.</li>
+      </ul>
+    </section>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>TechXnline Bots · research on Deriv's public market data · not financial advice</span>
+    <span><a href="../">Home</a> · <a href="../matches-differs-bot/">Bot</a> · <a href="#summary">Back to top</a></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -134,7 +134,8 @@
 
     /* Default profit per 1 unit staked when no win has been seen yet. */
     function defaultRate(mode) {
-        return mode === 'MATCHES' ? 8.0 : 0.095;
+        // Deriv's live prices (Dec 2026): Differs pays 1.09, Matches 8.93 per 1.00 staked
+        return mode === 'MATCHES' ? 7.93 : 0.09;
     }
 
     function newMoneyState() {

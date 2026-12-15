@@ -1,5 +1,7 @@
 # Matches / Differs Cold-Digit Bot (Volatility 75 (1s))
 
+Part of the site: [home](../index.html) · [strategy research](../strategy-research/index.html)
+
 A standalone trading bot that talks directly to Deriv's current trading API
 (`api.derivws.com`, signed in with a Personal Access Token). It works with demo and real options accounts.
 The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now refuses most connections to it.
@@ -18,8 +20,8 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
 
 ## Martingale
 - **Auto-recover losses** (default): after a loss, the next stake is sized so that one win pays back every
-  unrecovered loss plus a normal profit. Differs pays only ~9.5% of the stake, so recovering a 1.00 loss needs
-  about an 11.50 stake, and a second loss in a row needs about 130. Set **Max stake** and **Stop loss** with that in mind.
+  unrecovered loss plus a normal profit. Differs pays only 9% of the stake, so recovering a 1.00 loss needs
+  about a 12.10 stake, and a second loss in a row needs about 146. Set **Max stake** and **Stop loss** with that in mind.
 - **Multiply by ×**: classic martingale (previous stake × multiplier). On Differs, doubling does not recover losses.
 - **Off**: always the base stake.
 
