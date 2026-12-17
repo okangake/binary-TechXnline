@@ -86,10 +86,12 @@
         <select id="mode"><option value="DIFFERS">Differs</option><option value="MATCHES">Matches</option></select></label>
       <label><span>Entry min %</span><input id="minPct" type="number" step="0.1" min="0" max="100"></label>
       <label><span>Entry max %</span><input id="threshold" type="number" step="0.1" min="0" max="100"></label>
-      <label><span>Only when exactly 1 digit in range</span><input id="singleDigitOnly" type="checkbox"></label>
       <label><span>Ticks analysed</span><input id="sampleSize" type="number" step="1" min="50" max="5000"></label>
-      <label><span>Runs per signal</span><input id="runsPerSignal" type="number" step="1" min="1"></label>
+      <label><span>Max runs per signal</span><input id="runsPerSignal" type="number" step="1" min="1"></label>
+      <label><span>After max runs, wait for a different digit</span><input id="newDigitAfterMax" type="checkbox"></label>
       <label><span>Stop runs when digit &gt; max %</span><input id="stopAboveTrigger" type="checkbox"></label>
+      <label><span>Auto-clear log</span>
+        <select id="logClear"><option value="signal">At each new signal</option><option value="run">At each run</option><option value="off">Off</option></select></label>
       <label><span>Duration (ticks)</span><input id="duration" type="number" step="1" min="1" max="10"></label>
       <label><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
       <label><span>Martingale</span>
@@ -149,7 +151,7 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingaleMode','recoveryDigit','recoveryDuration','maxRecoverySteps','maxConsecLosses','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','logClear','martingaleMode','recoveryDigit','recoveryDuration','maxRecoverySteps','maxConsecLosses','martingale','maxStake','stopLoss','takeProfit'];
   var NUMERIC = ['recoveryDuration','maxRecoverySteps','maxConsecLosses','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
@@ -161,7 +163,7 @@
     var s = Object.assign({}, S.DEFAULTS, saved);
     FIELDS.forEach(function (f) { $(f).value = s[f]; });
     $('stopAboveTrigger').checked = s.stopAboveTrigger !== false;
-    $('singleDigitOnly').checked = s.singleDigitOnly !== false;
+    $('newDigitAfterMax').checked = s.newDigitAfterMax !== false;
     var tok = localStorage.getItem(STORE_KEY + '-token');
     if (tok) { $('token').value = tok; $('rememberToken').checked = true; }
   }
@@ -169,7 +171,7 @@
     var s = Object.assign({}, S.DEFAULTS);
     FIELDS.forEach(function (f) { s[f] = NUMERIC.indexOf(f) >= 0 ? Number($(f).value) : $(f).value; });
     s.stopAboveTrigger = $('stopAboveTrigger').checked;
-    s.singleDigitOnly = $('singleDigitOnly').checked;
+    s.newDigitAfterMax = $('newDigitAfterMax').checked;
     s.sampleSize = Math.round(s.sampleSize); s.runsPerSignal = Math.round(s.runsPerSignal); s.duration = Math.round(s.duration);
     localStorage.setItem(STORE_KEY, JSON.stringify(s));
     if ($('rememberToken').checked) localStorage.setItem(STORE_KEY + '-token', $('token').value.trim());
@@ -195,7 +197,7 @@
     return null;
   }
   function lockInputs(lock) {
-    FIELDS.concat(['token','rememberToken','resetBtn','stopAboveTrigger','singleDigitOnly']).forEach(function (f) { $(f).disabled = lock; });
+    FIELDS.concat(['token','rememberToken','resetBtn','stopAboveTrigger','newDigitAfterMax']).forEach(function (f) { $(f).disabled = lock; });
     $('startBtn').disabled = lock; $('stopBtn').disabled = !lock;
   }
 
@@ -203,7 +205,9 @@
   var ws, pingTimer, settings;
   var digits = [], pipSize = 2;
   var running = false, busy = false, ready = false, buyErrors = 0;
-  var burst = null;          // { digit, remaining }
+  var burst = null;          // { digit } while runs on a signal are in progress
+  var sig = null;            // { no, digit, used }: the current signal and how many runs it has had
+  var signalNo = 0;
   var mg = S.newMoneyState();
   var totalProfit = 0, runs = 0, wins = 0, losses = 0;
   var pendingTrade = null;   // { no, stake, digit, type }
@@ -213,6 +217,7 @@
     var el = $('log'), t = new Date().toLocaleTimeString();
     el.textContent = '[' + t + '] ' + msg + '\n' + el.textContent.slice(0, 20000);
   }
+  function clearLog() { $('log').textContent = ''; }
   function setStatus(msg) { $('status').textContent = msg; }
   function renderStats() {
     $('pl').textContent = totalProfit.toFixed(2);
@@ -358,7 +363,8 @@
       case 'buy':
         buyErrors = 0;
         pendingTrade.id = msg.buy.contract_id;
-        log('Bought #' + pendingTrade.no + ' ' + pendingTrade.type + ' ' + pendingTrade.digit + ' @ ' + pendingTrade.stake.toFixed(2) + ' (id ' + msg.buy.contract_id + ')');
+        log('▶ ' + pendingTrade.label + ': bought ' + (settings.mode === 'MATCHES' ? 'Matches ' : 'Differs ') + pendingTrade.digit +
+            ' · stake ' + pendingTrade.stake.toFixed(2) + ' · trade #' + pendingTrade.no + ' (id ' + msg.buy.contract_id + ')');
         send({ proposal_open_contract: 1, contract_id: msg.buy.contract_id, subscribe: 1 });
         break;
       case 'proposal_open_contract':
@@ -387,29 +393,44 @@
       return;
     }
     if (burst) {
-      // re-check on every tick so a run is stopped as soon as the conditions break
+      // re-check on every tick so a run is stopped as soon as the digit leaves the range
       var why = S.burstCheck(digits, settings, burst.digit);
       if (why) {
-        log(why + ' – runs stopped' + (busy ? ' (the open 2-tick contract will still settle)' : '') + ', back to scanning');
+        log(why + ' – runs on digit ' + burst.digit + ' paused at ' + sig.used + '/' + settings.runsPerSignal +
+            (busy ? ' (the open contract will still settle)' : '') + ', back to scanning');
         burst = null;
         if (!busy) setStatus('Scanning…');
       }
       return;
     }
     if (busy) return;
-    var sc = S.scan(digits, settings);
-    if (sc.blocked) {
-      var key = sc.inRange.map(function (x) { return x.digit; }).join(',');
-      if (key !== lastBlocked) log('No entry: ' + S.describeRange(sc.inRange) + ' are all in range – waiting for exactly one');
-      lastBlocked = key;
-      setStatus('Waiting – ' + sc.inRange.length + ' digits in range');
+    var spent = sig && settings.newDigitAfterMax && sig.used >= settings.runsPerSignal ? sig.digit : null;
+    var sc = S.scan(digits, settings, spent);
+    var pick = sc.signal;
+    if (!pick) {
+      if (sc.excluded) {
+        var key = 'spent' + sc.excluded.digit;
+        if (key !== lastBlocked) log('Digit ' + sc.excluded.digit + ' is still in range (' + sc.excluded.pct.toFixed(1) + '%) but already had ' +
+            settings.runsPerSignal + ' runs – waiting for a different digit');
+        lastBlocked = key;
+        setStatus('Waiting for a digit other than ' + sc.excluded.digit);
+      } else if (lastBlocked) { lastBlocked = ''; setStatus('Scanning…'); }
       return;
     }
-    if (lastBlocked) { lastBlocked = ''; setStatus('Scanning…'); }
-    var sig = sc.signal;
-    if (!sig) return;
-    burst = { digit: sig.digit, remaining: settings.runsPerSignal };
-    log('Signal: digit ' + sig.digit + ' at ' + sig.pct.toFixed(1) + '% (in ' + settings.minPct + '–' + settings.threshold + '%) → ' + settings.runsPerSignal + ' runs');
+    lastBlocked = '';
+    var cands = sc.inRange.filter(function (x) { return x.digit !== spent; });
+    var others = (cands.length > 1 ? ' – lowest of ' + S.describeRange(cands) : '') +
+                 (sc.excluded ? ' (digit ' + sc.excluded.digit + ' skipped: already had ' + settings.runsPerSignal + ' runs)' : '');
+    if (sig && sig.digit === pick.digit && sig.used < settings.runsPerSignal) {
+      log('Signal #' + sig.no + ' resumed: digit ' + pick.digit + ' at ' + pick.pct.toFixed(1) + '%' + others +
+          ' → runs ' + (sig.used + 1) + '–' + settings.runsPerSignal);
+    } else {
+      sig = { no: ++signalNo, digit: pick.digit, used: 0 };
+      if (settings.logClear !== 'off') clearLog();
+      log('════ Signal #' + sig.no + ': digit ' + pick.digit + ' at ' + pick.pct.toFixed(1) + '% (range ' + settings.minPct + '–' +
+          settings.threshold + '%)' + others + ' → up to ' + settings.runsPerSignal + ' runs · P/L so far ' + totalProfit.toFixed(2) + ' ════');
+    }
+    burst = { digit: pick.digit };
     placeTrade(burst.digit);
   }
 
@@ -425,9 +446,10 @@
     if (reason) { stop(reason); return; }
     busy = true;
     lastTradedDigit = digit;
-    pendingTrade = { no: runs + 1, stake: stake, digit: digit, type: (settings.mode === 'MATCHES' ? 'Matches' : 'Differs') + (label ? ' (' + label + ')' : '') };
-    setStatus(label ? label + ' – digit ' + digit + ' @ ' + stake.toFixed(2)
-                    : 'Trading digit ' + digit + ' (' + (settings.runsPerSignal - burst.remaining + 1) + '/' + settings.runsPerSignal + ')');
+    if (!label) { sig.used++; label = 'Signal #' + sig.no + ' run ' + sig.used + '/' + settings.runsPerSignal; }
+    if (settings.logClear === 'run') clearLog();
+    pendingTrade = { no: runs + 1, stake: stake, digit: digit, label: label, type: (settings.mode === 'MATCHES' ? 'Matches' : 'Differs') + ' (' + label + ')' };
+    setStatus(label + ' – digit ' + digit + ' @ ' + stake.toFixed(2));
     send(S.buyRequest(settings, digit, stake, duration));
   }
 
@@ -440,7 +462,8 @@
     var lastWon = mg.lastWon;
     runs++; if (lastWon) wins++; else losses++;
     addTradeRow(t, exitDigit, profit); renderStats();
-    log((lastWon ? 'WON ' : 'LOST ') + profit.toFixed(2) + ' · total ' + totalProfit.toFixed(2) +
+    log((lastWon ? '✔ ' : '✖ ') + t.label + ': ' + (lastWon ? 'WON +' : 'LOST ') + profit.toFixed(2) + ' (exit digit ' + (exitDigit == null ? '–' : exitDigit) +
+        ') · total P/L ' + totalProfit.toFixed(2) +
         (settings.martingaleMode !== 'off' ? ' · next stake ' + S.nextStake(settings, mg).toFixed(2) : ''));
     busy = false;
     if (!running) return;
@@ -456,15 +479,18 @@
     if (reason) { stop(reason); return; }
     if (S.inRecovery(settings, mg)) {
       // a loss to win back: the martingale trade goes on the next tick, ending any runs in progress
-      if (burst) log('Runs ended – martingale takes over');
+      if (burst) log('Runs on digit ' + burst.digit + ' paused at ' + sig.used + '/' + settings.runsPerSignal + ' – martingale takes over');
       burst = null; recoveryArmed = true;
       setStatus('Martingale on next tick');
       return;
     }
     if (!burst) { setStatus('Scanning…'); return; }
-    burst.remaining--;
-    if (burst.remaining > 0) placeTrade(burst.digit);
-    else { burst = null; setStatus('Scanning…'); }
+    if (sig.used < settings.runsPerSignal) placeTrade(burst.digit);
+    else {
+      burst = null; setStatus('Scanning…');
+      log('Signal #' + sig.no + ' done: ' + sig.used + '/' + settings.runsPerSignal + ' runs on digit ' + sig.digit +
+          (settings.newDigitAfterMax ? ' – waiting for a different digit to reach ' + settings.minPct + '–' + settings.threshold + '%' : ''));
+    }
   }
 
   // ---------- controls ----------
@@ -474,11 +500,11 @@
     // shown on the page: pop-ups are blocked in some in-app browsers
     if (err) { $('formError').textContent = '⚠ ' + err; $('formError').style.display = 'block'; setStatus('Not started – ' + err); log('Not started: ' + err); return; }
     $('formError').style.display = 'none';
-    running = true; busy = false; burst = null; pendingTrade = null; buyErrors = 0; recoveryArmed = false; mgSteps = 0; consecLosses = 0;
+    running = true; busy = false; burst = null; sig = null; signalNo = 0; lastBlocked = ''; pendingTrade = null; buyErrors = 0; recoveryArmed = false; mgSteps = 0; consecLosses = 0;
     mg = S.newMoneyState(); totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
-    log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · entry ' + settings.minPct + '–' + settings.threshold + '%' + (settings.singleDigitOnly ? ' (1 digit only)' : '') + ' · ' +
-        settings.runsPerSignal + ' runs × ' + settings.duration + ' ticks · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);
+    log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · entry ' + settings.minPct + '–' + settings.threshold + '% (lowest digit first) · max ' +
+        settings.runsPerSignal + ' runs per digit' + (settings.newDigitAfterMax ? ', then a different digit' : '') + ' × ' + settings.duration + ' ticks · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);
     connect();
   }
   function stop(reason) {
@@ -493,7 +519,7 @@
   }
 
   $('startBtn').onclick = start;
-  $('clearLogBtn').onclick = function () { $('log').textContent = ''; };
+  $('clearLogBtn').onclick = clearLog;
   $('clearTradesBtn').onclick = function () { $('trades').innerHTML = ''; };
   $('clearAllBtn').onclick = function () {
     if (running && !confirm('Reset the P/L, runs and win/loss counters? The bot keeps running, and stop loss / take profit count from zero again.')) return;
