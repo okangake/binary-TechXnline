@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechXnline Bots – Deriv digit trading tools</title>
+<meta name="description" content="A Matches/Differs trading bot for Deriv's Volatility indices, plus strategy research on Even/Odd and Over/Under tested on 6 million real ticks.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/theme.js"></script>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="./">TechXnline <span>Bots</span></a>
+    <button class="menu-btn" aria-label="Open menu" onclick="document.getElementById('nav').classList.toggle('open')">☰</button>
+    <ul>
+      <li><a href="./" aria-current="page">Home</a></li>
+      <li><a href="strategy-research/">Strategy research</a></li>
+      <li><a href="#setup">Setup guide</a></li>
+      <li><a href="#risk">Risk</a></li>
+      <li><a class="cta" href="matches-differs-bot/">Open the bot</a></li>
+    </ul>
+    <button class="theme-toggle" type="button">◐ System</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">For Deriv Volatility indices</span>
+    <h1>Digit trading tools, <em>tested on real data</em></h1>
+    <p class="lead">A configurable Matches/Differs bot with stop loss, take profit and martingale controls, plus a strategy study of Even/Odd and Over/Under on 6 million real ticks from the last two weeks.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="matches-differs-bot/">▶ Open the bot</a>
+      <a class="btn btn-ghost" href="strategy-research/">Read the research</a>
+    </div>
+  </div>
+</header>
+
+<section id="tools">
+  <div class="wrap">
+    <h2>What's here</h2>
+    <p class="sub">Pick where you want to go. Everything runs in your browser and talks directly to Deriv.</p>
+    <div class="grid">
+      <a class="card" href="matches-differs-bot/">
+        <div class="icon">🤖</div>
+        <span class="tag">Live</span>
+        <h3>Matches / Differs bot</h3>
+        <p>Trades the digit sitting at 8.0–8.3% on Volatility 75 (1s), 5 runs per signal, with stop loss, take profit, martingale limits and a live win-rate check.</p>
+        <span class="go">Open the bot →</span>
+      </a>
+      <a class="card" href="strategy-research/">
+        <div class="icon">📊</div>
+        <span class="tag">New</span>
+        <h3>Even/Odd &amp; Over/Under research</h3>
+        <p>131 strategies backtested on five 1-second indices over two weeks of real ticks, with the cheapest contracts ranked.</p>
+        <span class="go">See the results →</span>
+      </a>
+      <a class="card" href="#setup">
+        <div class="icon">🧭</div>
+        <h3>Setup guide</h3>
+        <p>Get a Deriv token and App ID, then start the bot on a demo account in about two minutes.</p>
+        <span class="go">Start here →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section id="findings">
+  <div class="wrap">
+    <h2>Key findings at a glance</h2>
+    <p class="sub">From the strategy research. The full method and tables are on the <a href="strategy-research/">research page</a>.</p>
+    <div class="stats">
+      <div class="stat"><b>6.05M</b><span>real ticks across V10, V25, V50, V75 and V100 (1s), 1–15 Dec 2026</span></div>
+      <div class="stat"><b>0 of 641</b><span>strategy/index combinations that made money</span></div>
+      <div class="stat"><b>−1.6%</b><span>average result per trade on Over 1 / Under 8, the cheapest contracts</span></div>
+      <div class="stat"><b>−2.5%</b><span>average result per trade on Even / Odd</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="setup">
+  <div class="wrap">
+    <h2>Setup guide</h2>
+    <p class="sub">Four steps, all on your own Deriv account. Never paste your token anywhere except the bot page.</p>
+    <div class="steps">
+      <div class="step"><h3>Create a token</h3><p>In your Deriv account, create a Personal Access Token (it starts with <code>pat_</code>) with the <b>trade</b> scope.</p></div>
+      <div class="step"><h3>Register an App ID</h3><p>Sign in at <a href="https://developers.deriv.com" rel="noopener">developers.deriv.com</a>, register an app, and copy its App ID.</p></div>
+      <div class="step"><h3>Fill in the bot</h3><p>Open the bot, choose <b>New Deriv API</b>, paste the token and App ID, and pick the <b>Demo</b> account.</p></div>
+      <div class="step"><h3>Set your limits, press Start</h3><p>Set the stake, stop loss and take profit first. The bot stops by itself when a limit is reached.</p></div>
+    </div>
+    <p style="margin-top:28px"><a class="btn btn-primary" href="matches-differs-bot/">Open the bot</a></p>
+  </div>
+</section>
+
+<section id="risk">
+  <div class="wrap">
+    <h2>Before you trade real money</h2>
+    <div class="callout">
+      <p style="margin:0 0 8px"><strong>Digit contracts lose money on average.</strong> Deriv's Volatility indices are random: in two weeks of data every digit appeared 9.9–10.1% of the time, and no strategy beat chance once tested on unseen data.</p>
+      <p style="margin:0">Martingale changes how you lose, not whether you lose: it trades many small wins for rare, very large losses. Use the demo account, keep stakes small, and only trade money you can afford to lose.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>TechXnline Bots · uses the official Deriv API</span>
+    <span><a href="matches-differs-bot/">Bot</a> · <a href="strategy-research/">Research</a> · <a href="#setup">Setup</a> · <a href="#risk">Risk</a></span>
+  </div>
+</footer>
+</body>
+</html>

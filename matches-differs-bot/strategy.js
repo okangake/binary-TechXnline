@@ -16,8 +16,10 @@
         threshold: 8.3, // …and this max % (inclusive)
         sampleSize: 1000, // how many recent ticks to analyse
         runsPerSignal: 5, // trades fired per detection
-        stopAboveTrigger: true, // end the runs early once the digit rises above the max %
-        singleDigitOnly: true, // skip / stop when 2+ digits are in the entry range
+        stopAboveTrigger: true, // end the runs early once the digit rises above stopAbovePct
+        stopAbovePct: 8.3, // …this % (editable; at least the entry max %)
+        newDigitAfterMax: true, // after runsPerSignal trades on a digit, wait for a different digit
+        logClear: 'signal', // auto-clear the log: off | signal (each new signal) | run (each trade)
         duration: 2, // ticks
         stake: 1,
         martingaleMode: 'recover', // off | multiply | recover
@@ -53,24 +55,23 @@
 
     /*
      * Scan the sample. inRange: digits whose % is within [minPct, threshold].
-     * blocked: 2+ digits in range while singleDigitOnly is on (no entry).
-     * signal: the digit to trade, or null.
+     * signal: the in-range digit with the lowest %, ignoring `exclude` (a digit that
+     * already had its maximum runs). When 2+ digits qualify the lowest is taken.
      */
-    function scan(digits, settings) {
-        var res = { inRange: [], blocked: false, signal: null };
+    function scan(digits, settings, exclude) {
+        var res = { inRange: [], signal: null, excluded: null };
         if (digits.length < settings.sampleSize) return res;
         var stats = digitStats(digits.slice(-settings.sampleSize));
         res.inRange = stats.filter(function (s) {
             return inEntryRange(s.pct, settings);
+        }).sort(function (a, b) {
+            return a.pct - b.pct || a.digit - b.digit;
         });
-        if (!res.inRange.length) return res;
-        if (res.inRange.length > 1 && settings.singleDigitOnly) {
-            res.blocked = true;
-            return res;
-        }
-        res.signal = res.inRange.slice().sort(function (a, b) {
-            return a.pct - b.pct;
-        })[0];
+        var picks = res.inRange.filter(function (s) {
+            if (s.digit === exclude) { res.excluded = s; return false; }
+            return true;
+        });
+        res.signal = picks[0] || null;
         return res;
     }
 
@@ -95,20 +96,17 @@
         return !mg.lastWon;
     }
 
-    function findSignal(digits, settings) {
-        return scan(digits, settings).signal;
+    function findSignal(digits, settings, exclude) {
+        return scan(digits, settings, exclude).signal;
     }
 
     /* Reason to cancel the remaining runs on `digit`, or null to keep going. */
     function burstCheck(digits, settings, digit) {
-        var sc = scan(digits, settings);
         var stats = digitStats(digits.slice(-settings.sampleSize));
         var pct = stats[digit].pct;
-        if (settings.stopAboveTrigger && pct > settings.threshold) {
-            return 'Digit ' + digit + ' rose to ' + pct.toFixed(1) + '% (> ' + settings.threshold + '%)';
-        }
-        if (settings.singleDigitOnly && sc.inRange.length > 1) {
-            return describeRange(sc.inRange) + ' are all in the ' + settings.minPct + '–' + settings.threshold + '% range';
+        var limit = settings.stopAbovePct != null ? settings.stopAbovePct : settings.threshold;
+        if (settings.stopAboveTrigger && pct > limit) {
+            return 'Digit ' + digit + ' rose to ' + pct.toFixed(1) + '% (> ' + limit + '%)';
         }
         return null;
     }
@@ -134,7 +132,8 @@
 
     /* Default profit per 1 unit staked when no win has been seen yet. */
     function defaultRate(mode) {
-        return mode === 'MATCHES' ? 8.0 : 0.095;
+        // Deriv's live prices (Dec 2026): Differs pays 1.09, Matches 8.93 per 1.00 staked
+        return mode === 'MATCHES' ? 7.93 : 0.09;
     }
 
     function newMoneyState() {

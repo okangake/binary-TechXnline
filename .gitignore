@@ -13,3 +13,4 @@ old/
 CNAME
 *.env
 .env
+strategy-research/tools/data/
