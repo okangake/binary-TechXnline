@@ -16,7 +16,8 @@
         threshold: 8.3, // …and this max % (inclusive)
         sampleSize: 1000, // how many recent ticks to analyse
         runsPerSignal: 5, // trades fired per detection
-        stopAboveTrigger: true, // end the runs early once the digit rises above the max %
+        stopAboveTrigger: true, // end the runs early once the digit rises above stopAbovePct
+        stopAbovePct: 8.3, // …this % (editable; at least the entry max %)
         newDigitAfterMax: true, // after runsPerSignal trades on a digit, wait for a different digit
         logClear: 'signal', // auto-clear the log: off | signal (each new signal) | run (each trade)
         duration: 2, // ticks
@@ -103,8 +104,9 @@
     function burstCheck(digits, settings, digit) {
         var stats = digitStats(digits.slice(-settings.sampleSize));
         var pct = stats[digit].pct;
-        if (settings.stopAboveTrigger && pct > settings.threshold) {
-            return 'Digit ' + digit + ' rose to ' + pct.toFixed(1) + '% (> ' + settings.threshold + '%)';
+        var limit = settings.stopAbovePct != null ? settings.stopAbovePct : settings.threshold;
+        if (settings.stopAboveTrigger && pct > limit) {
+            return 'Digit ' + digit + ' rose to ' + pct.toFixed(1) + '% (> ' + limit + '%)';
         }
         return null;
     }

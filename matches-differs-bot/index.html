@@ -5,46 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matches / Differs Cold-Digit Bot – V75 (1s)</title>
 <style>
-  :root { --bg:#0e0e0e; --card:#1a1a1a; --line:#2c2c2c; --text:#eaeaea; --muted:#9a9a9a;
+  :root { --bg:#0e0e0e; --card:#181818; --line:#2c2c2c; --text:#eaeaea; --muted:#9a9a9a;
           --red:#ff444f; --green:#4bb4b3; --win:#21c07a; --loss:#ff5a5f; --cold:#f5a623; }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
-  .sitenav { display:flex; align-items:center; gap:6px; padding:0 20px; height:52px; border-bottom:1px solid var(--line); background:#0b0b0b; position:sticky; top:0; z-index:5; overflow-x:auto; }
+  html, body { height:100%; }
+  body { margin:0; font:13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text);
+         display:flex; flex-direction:column; }
+  .sitenav { display:flex; align-items:center; gap:4px; padding:0 16px; height:40px; border-bottom:1px solid var(--line); background:#0b0b0b; flex:none; overflow-x:auto; }
   .sitenav .brand { font-weight:800; color:var(--text); text-decoration:none; margin-right:auto; white-space:nowrap; } .sitenav .brand span { color:var(--red); }
-  .sitenav a.l { color:var(--muted); text-decoration:none; padding:7px 11px; border-radius:7px; font-size:14px; white-space:nowrap; }
+  .sitenav a.l { color:var(--muted); text-decoration:none; padding:5px 10px; border-radius:6px; white-space:nowrap; }
   .sitenav a.l:hover, .sitenav a.l.on { color:var(--text); background:var(--card); }
-  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size:18px; margin:0; } header h1 span { color:var(--red); }
-  #status { margin-left:auto; color:var(--muted); }
-  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px 20px; }
-  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
-  .card h2 { font-size:14px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
-  label { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; }
-  label span { color:var(--muted); }
-  input, select { width:150px; padding:6px 8px; background:#111; color:var(--text); border:1px solid var(--line); border-radius:5px; }
-  input[type=checkbox] { width:auto; }
-  input[type=password] { width:170px; }
-  .row { display:flex; gap:8px; margin-top:12px; }
-  button { flex:1; padding:10px; border:0; border-radius:6px; font-weight:600; cursor:pointer; color:#fff; }
-  #startBtn { background:var(--green); } #stopBtn { background:var(--red); }
-  button.small { flex:none; padding:4px 10px; font-size:12px; font-weight:500; background:#333; }
-  button:disabled { opacity:.4; cursor:not-allowed; }
-  .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
-  .stat { background:#111; border-radius:6px; padding:10px; } .stat b { display:block; font-size:18px; }
-  .stat small { color:var(--muted); }
-  .digits { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin-top:6px; }
-  .digit { background:#111; border:1px solid var(--line); border-radius:6px; text-align:center; padding:8px 0; }
-  .digit .d { font-size:20px; font-weight:700; } .digit .p { color:var(--muted); font-size:12px; }
+  header { padding:8px 16px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; flex-wrap:wrap; flex:none; }
+  header h1 { font-size:16px; margin:0; white-space:nowrap; } header h1 span { color:var(--red); }
+  #account { color:var(--muted); }
+  #status { color:var(--text); background:#111; border:1px solid var(--line); border-radius:999px; padding:4px 12px; }
+  .hbtns { margin-left:auto; display:flex; gap:8px; }
+  .hbtns button { flex:none; padding:8px 22px; font-size:14px; }
+  #formError { display:none; margin:8px 16px 0; padding:8px 12px; border-radius:6px; background:rgba(255,68,79,.12); border:1px solid var(--red); color:#ffb3b8; flex:none; }
+  main { flex:1; min-height:0; display:grid; grid-template-columns: minmax(520px, 600px) 1fr; gap:12px; padding:12px 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; min-height:0; }
+  .card h2 { font-size:12px; margin:0 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #settings { overflow:auto; }
+  .grp { margin:6px 0 2px; font-size:11px; color:var(--red); text-transform:uppercase; letter-spacing:.06em; border-top:1px solid var(--line); padding-top:6px; }
+  .grp:first-of-type { border:0; padding-top:0; margin-top:0; }
+  .fields { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:4px 10px; }
+  .f { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .f > span { color:var(--muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .f.chk { flex-direction:row; align-items:center; gap:6px; } .f.chk > span { white-space:normal; }
+  .f.wide { grid-column:span 2; }
+  .inl { display:flex; gap:6px; align-items:center; }
+  input, select { width:100%; min-width:0; padding:4px 7px; background:#111; color:var(--text); border:1px solid var(--line); border-radius:5px; font:inherit; }
+  input[type=checkbox] { width:auto; margin:0; }
+  input:disabled, select:disabled { opacity:.6; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  button { flex:1; padding:8px; border:0; border-radius:6px; font-weight:600; cursor:pointer; color:#fff; font:inherit; font-weight:600; }
+  .go { background:var(--green); } .halt { background:var(--red); }
+  button.small { flex:none; padding:3px 9px; font-size:11px; font-weight:500; background:#333; }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  .right { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); gap:12px; min-height:0; }
+  .stats { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+  .stat { background:#111; border-radius:6px; padding:7px 9px; } .stat b { display:block; font-size:17px; }
+  .stat small { color:var(--muted); font-size:11px; }
+  .digits { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+  .digit { background:#111; border:1px solid var(--line); border-radius:6px; text-align:center; padding:5px 0; }
+  .digit .d { font-size:18px; font-weight:700; } .digit .p { color:var(--muted); font-size:12px; }
   .digit.cold { border-color:var(--cold); } .digit.cold .p { color:var(--cold); }
   .digit.last { background:#2a2a2a; } .digit.target { outline:2px solid var(--red); }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
-  th { color:var(--muted); font-weight:500; }
+  .bottom { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-height:0; }
+  .bottom .card { display:flex; flex-direction:column; }
+  .scroll { flex:1; min-height:0; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { padding:4px 6px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; position:sticky; top:0; background:var(--card); }
   .win { color:var(--win); } .loss { color:var(--loss); }
-  #log { height:150px; overflow:auto; font:12px ui-monospace, monospace; color:var(--muted); background:#111; padding:8px; border-radius:6px; }
-  .warn { color:var(--cold); font-size:12px; margin-top:8px; }
-  .tablewrap { max-height:320px; overflow:auto; }
+  #log { font:12px/1.45 ui-monospace, monospace; color:#bdbdbd; background:#111; padding:8px; border-radius:6px; white-space:pre-wrap; margin:0; }
+  .warn { color:var(--cold); font-size:11px; margin:6px 0 0; }
+  .card h2 + .grp { margin-top:0; }
+  @media (max-height: 820px) and (min-width: 1101px) {
+    .warn { display:none; } input, select { padding:3px 7px; } .f > span { font-size:10.5px; }
+    .grp { margin-top:4px; padding-top:4px; } .card { padding:8px 12px; } main { padding:10px 16px; gap:10px; }
+  }
+  @media (max-width: 1100px) {
+    body { height:auto; display:block; }
+    main { grid-template-columns:minmax(0,1fr); }
+    #settings { overflow:visible; }
+    .right { grid-template-rows:auto; }
+    .bottom { grid-template-columns:minmax(0,1fr); } .bottom .card { height:340px; }
+    .stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 560px) {
+    .fields { grid-template-columns:repeat(2, minmax(0,1fr)); } .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } main { padding:10px; }
+    .hbtns { width:100%; } .hbtns button { flex:1; }
+    .digit .d { font-size:15px; } .digit .p { font-size:10px; }
+  }
 </style>
 </head>
 <body>
@@ -59,21 +92,26 @@
   <h1>Matches / Differs <span>Cold-Digit</span> Bot</h1>
   <div id="account">Not connected</div>
   <div id="status">Idle</div>
+  <div class="hbtns">
+    <button id="startBtnTop" class="go">▶ Start</button>
+    <button id="stopBtnTop" class="halt" disabled>■ Stop</button>
+  </div>
 </header>
+<div id="formError" role="alert"></div>
 
 <main>
-  <section>
-    <div class="card">
-      <h2>Settings (editable)</h2>
-      <label><span>Connection</span>
-        <select id="apiMode"><option value="new">New Deriv API (PAT token)</option><option value="legacy">Legacy API (old token)</option></select></label>
-      <label><span>API token</span><input id="token" type="password" placeholder="pat_… token"></label>
-      <label><span>Remember token</span><input id="rememberToken" type="checkbox"></label>
-      <label><span>App ID</span><input id="appId"></label>
-      <label><span>Account</span>
-        <select id="accountType"><option value="demo">Demo</option><option value="real">Real</option></select></label>
-      <label><span>Account ID (optional)</span><input id="accountId" placeholder="auto"></label>
-      <label><span>Symbol</span>
+  <section class="card" id="settings">
+    <h2>Settings (editable while stopped) <button id="resetBtn" class="small">Reset defaults</button></h2>
+
+    <div class="grp">Connection</div>
+    <div class="fields">
+      <label class="f wide"><span>API token (pat_…)</span><input id="token" type="password" placeholder="pat_… token" autocomplete="off"></label>
+      <label class="f chk"><input id="rememberToken" type="checkbox"><span>Remember token</span></label>
+      <label class="f"><span>App ID</span><input id="appId"></label>
+      <label class="f"><span>Account</span><select id="accountType"><option value="demo">Demo</option><option value="real">Real</option></select></label>
+      <label class="f"><span>Account ID (optional)</span><input id="accountId" placeholder="auto"></label>
+      <label class="f"><span>Connection</span><select id="apiMode"><option value="new">New API (PAT)</option><option value="legacy">Legacy API</option></select></label>
+      <label class="f"><span>Symbol</span>
         <select id="symbol">
           <option value="1HZ75V">Volatility 75 (1s)</option>
           <option value="1HZ10V">Volatility 10 (1s)</option>
@@ -82,67 +120,77 @@
           <option value="1HZ100V">Volatility 100 (1s)</option>
           <option value="R_75">Volatility 75</option>
         </select></label>
-      <label><span>Contract</span>
-        <select id="mode"><option value="DIFFERS">Differs</option><option value="MATCHES">Matches</option></select></label>
-      <label><span>Entry min %</span><input id="minPct" type="number" step="0.1" min="0" max="100"></label>
-      <label><span>Entry max %</span><input id="threshold" type="number" step="0.1" min="0" max="100"></label>
-      <label><span>Ticks analysed</span><input id="sampleSize" type="number" step="1" min="50" max="5000"></label>
-      <label><span>Max runs per signal</span><input id="runsPerSignal" type="number" step="1" min="1"></label>
-      <label><span>After max runs, wait for a different digit</span><input id="newDigitAfterMax" type="checkbox"></label>
-      <label><span>Stop runs when digit &gt; max %</span><input id="stopAboveTrigger" type="checkbox"></label>
-      <label><span>Auto-clear log</span>
-        <select id="logClear"><option value="signal">At each new signal</option><option value="run">At each run</option><option value="off">Off</option></select></label>
-      <label><span>Duration (ticks)</span><input id="duration" type="number" step="1" min="1" max="10"></label>
-      <label><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
-      <label><span>Martingale</span>
-        <select id="martingaleMode"><option value="recover">Auto-recover losses</option><option value="multiply">Multiply by ×</option><option value="off">Off</option></select></label>
-      <label><span>Martingale digit</span>
-        <select id="recoveryDigit"><option value="same">Same digit as the loss</option><option value="coldest">Coldest digit now</option></select></label>
-      <label><span>Martingale duration (ticks)</span><input id="recoveryDuration" type="number" step="1" min="1" max="10"></label>
-      <label><span>Max martingale trades</span><input id="maxRecoverySteps" type="number" step="1" min="1"></label>
-      <label><span>Stop after losses in a row (0 = off)</span><input id="maxConsecLosses" type="number" step="1" min="0"></label>
-      <label><span>Multiplier ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
-      <label><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
-      <label><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
-      <label><span>Take profit</span><input id="takeProfit" type="number" step="0.01" min="0"></label>
-      <div class="row">
-        <button id="startBtn">Start</button>
-        <button id="stopBtn" disabled>Stop</button>
-      </div>
-      <div id="formError" role="alert" style="display:none;margin-top:10px;padding:10px 12px;border-radius:6px;background:rgba(255,68,79,.12);border:1px solid var(--red);color:#ffb3b8;font-size:13px"></div>
-      <div class="row"><button id="resetBtn" style="background:#333">Reset defaults</button></div>
-      <p class="warn">Test on a demo account first. You can change the settings while the bot is stopped.</p>
+      <label class="f"><span>Contract</span><select id="mode"><option value="DIFFERS">Differs</option><option value="MATCHES">Matches</option></select></label>
     </div>
+
+    <div class="grp">Entry &amp; runs</div>
+    <div class="fields">
+      <label class="f"><span>Entry min %</span><input id="minPct" type="number" step="0.1" min="0" max="100"></label>
+      <label class="f"><span>Entry max %</span><input id="threshold" type="number" step="0.1" min="0" max="100"></label>
+      <label class="f"><span>Ticks analysed</span><input id="sampleSize" type="number" step="1" min="50" max="5000"></label>
+      <label class="f"><span>Stop runs when digit &gt; %</span>
+        <span class="inl"><input id="stopAboveTrigger" type="checkbox" title="On/off"><input id="stopAbovePct" type="number" step="0.1" min="0" max="100"></span></label>
+      <label class="f"><span>Max runs per signal</span><input id="runsPerSignal" type="number" step="1" min="1"></label>
+      <label class="f"><span>Duration (ticks)</span><input id="duration" type="number" step="1" min="1" max="10"></label>
+      <label class="f"><span>Stake</span><input id="stake" type="number" step="0.01" min="0.35"></label>
+      <label class="f chk wide"><input id="newDigitAfterMax" type="checkbox"><span>After max runs, wait for a different digit</span></label>
+    </div>
+
+    <div class="grp">Martingale</div>
+    <div class="fields">
+      <label class="f"><span>Martingale</span><select id="martingaleMode"><option value="recover">Auto-recover</option><option value="multiply">Multiply ×</option><option value="off">Off</option></select></label>
+      <label class="f"><span>Martingale digit</span><select id="recoveryDigit"><option value="same">Same as loss</option><option value="coldest">Coldest now</option></select></label>
+      <label class="f"><span>Martingale ticks</span><input id="recoveryDuration" type="number" step="1" min="1" max="10"></label>
+      <label class="f"><span>Max martingale trades</span><input id="maxRecoverySteps" type="number" step="1" min="1"></label>
+      <label class="f"><span>Multiplier ×</span><input id="martingale" type="number" step="0.1" min="1"></label>
+      <label class="f"><span>Max stake</span><input id="maxStake" type="number" step="0.01" min="0.35"></label>
+    </div>
+
+    <div class="grp">Limits &amp; log</div>
+    <div class="fields">
+      <label class="f"><span>Stop loss</span><input id="stopLoss" type="number" step="0.01" min="0"></label>
+      <label class="f"><span>Take profit</span><input id="takeProfit" type="number" step="0.01" min="0"></label>
+      <label class="f"><span>Stop after losses in a row</span><input id="maxConsecLosses" type="number" step="1" min="0" title="0 = off"></label>
+      <label class="f"><span>Auto-clear log</span><select id="logClear"><option value="signal">Each new signal</option><option value="run">Each run</option><option value="off">Off</option></select></label>
+    </div>
+
+    <div class="row">
+      <button id="startBtn" class="go">▶ Start</button>
+      <button id="stopBtn" class="halt" disabled>■ Stop</button>
+    </div>
+    <p class="warn">Deriv digit contracts pay less than they risk on average – see the strategy research before trading real money.</p>
   </section>
 
-  <section style="display:flex; flex-direction:column; gap:16px;">
-    <div class="card">
-      <div class="stats">
-        <div class="stat"><small>Total P/L</small><b id="pl">0.00</b></div>
-        <div class="stat"><small>Runs</small><b id="runs">0</b></div>
-        <div class="stat"><small>Won / Lost</small><b id="wl">0 / 0</b></div>
-        <div class="stat"><small>Win rate (break-even <span id="be">91.7</span>%)</small><b id="wr">–</b></div>
-        <div class="stat"><small>Balance</small><b id="balance">–</b></div>
-      </div>
+  <section class="right">
+    <div class="stats">
+      <div class="stat"><small>Total P/L</small><b id="pl">0.00</b></div>
+      <div class="stat"><small>Runs</small><b id="runs">0</b></div>
+      <div class="stat"><small>Won / Lost</small><b id="wl">0 / 0</b></div>
+      <div class="stat"><small>Win rate (need <span id="be">91.7</span>%)</small><b id="wr">–</b></div>
+      <div class="stat"><small>Signal</small><b id="sigInfo">–</b></div>
+      <div class="stat"><small>Balance</small><b id="balance">–</b></div>
     </div>
 
     <div class="card">
-      <h2>Digit frequency (last <span id="sampleLabel">1000</span> ticks) · last tick <span id="lastQuote">–</span></h2>
+      <h2 style="justify-content:flex-start">Digit frequency · last&nbsp;<span id="sampleLabel">1000</span>&nbsp;ticks · last tick&nbsp;<span id="lastQuote">–</span></h2>
       <div class="digits" id="digits"></div>
     </div>
 
-    <div class="card">
-      <h2 style="display:flex;justify-content:space-between;align-items:center">Trades <button id="clearTradesBtn" class="small">Clear trades</button></h2>
-      <div class="tablewrap">
-      <table>
-        <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Digit</th><th>Stake</th><th>Exit digit</th><th>Profit</th></tr></thead>
-        <tbody id="trades"></tbody>
-      </table>
+    <div class="bottom">
+      <div class="card">
+        <h2>Trades <button id="clearTradesBtn" class="small">Clear trades</button></h2>
+        <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Digit</th><th>Stake</th><th>Exit</th><th>Profit</th></tr></thead>
+          <tbody id="trades"></tbody>
+        </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Log <span><button id="clearLogBtn" class="small">Clear log</button> <button id="clearAllBtn" class="small">Clear all &amp; reset stats</button></span></h2>
+        <div class="scroll"><pre id="log"></pre></div>
       </div>
     </div>
-
-    <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Log
-      <span><button id="clearLogBtn" class="small">Clear log</button> <button id="clearAllBtn" class="small">Clear all &amp; reset stats</button></span></h2><div id="log"></div></div>
   </section>
 </main>
 
@@ -151,8 +199,8 @@
 (function () {
   'use strict';
   var S = window.MDStrategy;
-  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','sampleSize','runsPerSignal','duration','stake','logClear','martingaleMode','recoveryDigit','recoveryDuration','maxRecoverySteps','maxConsecLosses','martingale','maxStake','stopLoss','takeProfit'];
-  var NUMERIC = ['recoveryDuration','maxRecoverySteps','maxConsecLosses','minPct','threshold','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
+  var FIELDS = ['apiMode','appId','accountType','accountId','symbol','mode','minPct','threshold','stopAbovePct','sampleSize','runsPerSignal','duration','stake','logClear','martingaleMode','recoveryDigit','recoveryDuration','maxRecoverySteps','maxConsecLosses','martingale','maxStake','stopLoss','takeProfit'];
+  var NUMERIC = ['recoveryDuration','maxRecoverySteps','maxConsecLosses','minPct','threshold','stopAbovePct','sampleSize','runsPerSignal','duration','stake','martingale','maxStake','stopLoss','takeProfit'];
   var STORE_KEY = 'md-bot-settings';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -164,6 +212,7 @@
     FIELDS.forEach(function (f) { $(f).value = s[f]; });
     $('stopAboveTrigger').checked = s.stopAboveTrigger !== false;
     $('newDigitAfterMax').checked = s.newDigitAfterMax !== false;
+    $('stopAbovePct').disabled = !$('stopAboveTrigger').checked;
     var tok = localStorage.getItem(STORE_KEY + '-token');
     if (tok) { $('token').value = tok; $('rememberToken').checked = true; }
   }
@@ -183,6 +232,7 @@
     if (!String(s.appId).trim()) return 'Enter your App ID.';
     if (!(s.threshold > 0 && s.threshold < 100)) return 'Entry max % must be between 0 and 100.';
     if (!(s.minPct >= 0 && s.minPct <= s.threshold)) return 'Entry min % must be between 0 and Entry max %.';
+    if (s.stopAboveTrigger && !(s.stopAbovePct >= s.threshold && s.stopAbovePct <= 100)) return '"Stop runs when digit > %" must be at least Entry max % (' + s.threshold + ') – lower would stop every run before it starts.';
     if (s.sampleSize < 50) return 'Ticks analysed must be at least 50.';
     if (s.runsPerSignal < 1) return 'Runs per signal must be at least 1.';
     if (s.duration < 1 || s.duration > 10) return 'Duration must be 1–10 ticks.';
@@ -198,7 +248,9 @@
   }
   function lockInputs(lock) {
     FIELDS.concat(['token','rememberToken','resetBtn','stopAboveTrigger','newDigitAfterMax']).forEach(function (f) { $(f).disabled = lock; });
-    $('startBtn').disabled = lock; $('stopBtn').disabled = !lock;
+    $('stopAbovePct').disabled = lock || !$('stopAboveTrigger').checked;
+    ['startBtn','startBtnTop'].forEach(function (b) { $(b).disabled = lock; });
+    ['stopBtn','stopBtnTop'].forEach(function (b) { $(b).disabled = !lock; });
   }
 
   // ---------- state ----------
@@ -208,6 +260,7 @@
   var burst = null;          // { digit } while runs on a signal are in progress
   var sig = null;            // { no, digit, used }: the current signal and how many runs it has had
   var signalNo = 0;
+  var orphan = null;         // contract that was open when the connection dropped
   var mg = S.newMoneyState();
   var totalProfit = 0, runs = 0, wins = 0, losses = 0;
   var pendingTrade = null;   // { no, stake, digit, type }
@@ -228,7 +281,13 @@
     $('wr').textContent = runs ? (wins / runs * 100).toFixed(1) + '%' : '–';
     $('wr').className = !runs ? '' : (wins / runs * 100 >= be ? 'win' : 'loss');
   }
+  function renderSignal() {
+    var el = $('sigInfo');
+    if (!sig) { el.textContent = '–'; return; }
+    el.textContent = '#' + sig.no + ' · ' + sig.digit + ' · ' + sig.used + '/' + (settings ? settings.runsPerSignal : '');
+  }
   function renderDigits() {
+    renderSignal();
     var s = settings || readSettings();
     var sample = digits.slice(-s.sampleSize);
     var stats = S.digitStats(sample);
@@ -283,7 +342,7 @@
         throw new Error('No ' + settings.accountType + ' options account found. Enter the Account ID manually.');
       }
       if (acc.currency) settings.currency = acc.currency;
-      $('account').textContent = acc.id + (acc.currency ? ' (' + acc.currency + ')' : '') + (acc.demo ? ' · DEMO' : ' · REAL');
+      $('account').textContent = acc.id + (acc.currency ? ' (' + acc.currency + ')' : '');
       if (acc.balance != null) $('balance').textContent = Number(acc.balance).toFixed(2);
       log('Using account ' + acc.id);
       return restCall('POST', '/accounts/' + encodeURIComponent(acc.id) + '/otp');
@@ -307,6 +366,11 @@
   }
 
   function openSocket(url, legacy) {
+    if (ws) {
+      // a socket left over from a previous run (e.g. Stop then Start quickly) must not feed this one
+      var old = ws; old.onclose = old.onmessage = old.onerror = null;
+      try { old.close(); } catch (e) {}
+    }
     ws = new WebSocket(url);
     ws.onopen = function () {
       if (legacy) send({ authorize: $('token').value.trim() });
@@ -314,7 +378,13 @@
     };
     ws.onclose = function () {
       clearInterval(pingTimer);
-      if (running) { log('Connection closed – reconnecting in 3s'); ready = false; busy = false; pendingTrade = null; setTimeout(function(){ if (running) connect(); }, 3000); }
+      if (!running) return;
+      // an open contract is followed up after reconnecting; runs resume through the signal logic
+      orphan = pendingTrade && pendingTrade.id ? pendingTrade : null;
+      if (pendingTrade && !pendingTrade.id) log('Connection lost before Deriv confirmed the buy for ' + pendingTrade.label + ' – check Deriv\'s statement for it');
+      log('Connection closed – reconnecting in 3s');
+      ready = false; busy = false; pendingTrade = null; burst = null;
+      setTimeout(function(){ if (running) connect(); }, 3000);
     };
     ws.onerror = function () { log('WebSocket error'); };
     ws.onmessage = function (ev) { handle(JSON.parse(ev.data)); };
@@ -337,7 +407,7 @@
     switch (msg.msg_type) {
       case 'authorize':
         settings.currency = msg.authorize.currency || 'USD';
-        $('account').textContent = msg.authorize.loginid + ' (' + settings.currency + ')' + (msg.authorize.is_virtual ? ' · DEMO' : ' · REAL');
+        $('account').textContent = msg.authorize.loginid + ' (' + settings.currency + ')';
         $('balance').textContent = Number(msg.authorize.balance).toFixed(2);
         subscribeData();
         break;
@@ -351,6 +421,12 @@
         log('Loaded ' + digits.length + ' ticks for ' + settings.symbol);
         ready = true;
         setStatus('Scanning…'); renderDigits();
+        if (orphan) {
+          // the connection dropped while a contract was open: wait for its result before trading again
+          pendingTrade = orphan; orphan = null; busy = true;
+          log('Re-checking open contract ' + pendingTrade.id + ' (' + pendingTrade.label + ')');
+          send({ proposal_open_contract: 1, contract_id: pendingTrade.id, subscribe: 1 });
+        }
         break;
       case 'tick':
         if (msg.tick.pip_size != null) pipSize = msg.tick.pip_size;
@@ -500,11 +576,11 @@
     // shown on the page: pop-ups are blocked in some in-app browsers
     if (err) { $('formError').textContent = '⚠ ' + err; $('formError').style.display = 'block'; setStatus('Not started – ' + err); log('Not started: ' + err); return; }
     $('formError').style.display = 'none';
-    running = true; busy = false; burst = null; sig = null; signalNo = 0; lastBlocked = ''; pendingTrade = null; buyErrors = 0; recoveryArmed = false; mgSteps = 0; consecLosses = 0;
+    running = true; busy = false; burst = null; sig = null; orphan = null; signalNo = 0; lastBlocked = ''; pendingTrade = null; buyErrors = 0; recoveryArmed = false; mgSteps = 0; consecLosses = 0;
     mg = S.newMoneyState(); totalProfit = 0; runs = 0; wins = 0; losses = 0;
     $('trades').innerHTML = ''; renderStats(); lockInputs(true);
     log('Bot started: ' + settings.symbol + ' · ' + settings.mode + ' · entry ' + settings.minPct + '–' + settings.threshold + '% (lowest digit first) · max ' +
-        settings.runsPerSignal + ' runs per digit' + (settings.newDigitAfterMax ? ', then a different digit' : '') + ' × ' + settings.duration + ' ticks · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);
+        settings.runsPerSignal + ' runs per digit' + (settings.newDigitAfterMax ? ', then a different digit' : '') + ' · ' + settings.duration + '-tick contracts · stop runs above ' + (settings.stopAboveTrigger ? settings.stopAbovePct + '%' : 'off') + ' · SL ' + settings.stopLoss + ' / TP ' + settings.takeProfit);
     connect();
   }
   function stop(reason) {
@@ -518,7 +594,8 @@
     setTimeout(function () { if (!running && ws) ws.close(); }, pendingTrade ? 8000 : 0);
   }
 
-  $('startBtn').onclick = start;
+  $('startBtn').onclick = $('startBtnTop').onclick = function () { if (!running) start(); };
+  $('stopAboveTrigger').addEventListener('change', function () { $('stopAbovePct').disabled = !this.checked; });
   $('clearLogBtn').onclick = clearLog;
   $('clearTradesBtn').onclick = function () { $('trades').innerHTML = ''; };
   $('clearAllBtn').onclick = function () {
@@ -527,8 +604,8 @@
     totalProfit = 0; runs = 0; wins = 0; losses = 0; mg = S.newMoneyState(); recoveryArmed = false; mgSteps = 0; consecLosses = 0;
     renderStats();
   };
-  $('stopBtn').onclick = function () { stop('Stopped by user'); };
-  $('resetBtn').onclick = function () { localStorage.removeItem(STORE_KEY); loadSettings(); FIELDS.forEach(function (f) { $(f).value = S.DEFAULTS[f]; }); };
+  $('stopBtn').onclick = $('stopBtnTop').onclick = function () { if (running) stop('Stopped by user'); };
+  $('resetBtn').onclick = function () { localStorage.removeItem(STORE_KEY); loadSettings(); settings = readSettings(); renderDigits(); };
   FIELDS.forEach(function (f) { $(f).addEventListener('change', function () { if (!running) { settings = readSettings(); renderDigits(); } }); });
 
   loadSettings(); renderDigits(); renderStats();

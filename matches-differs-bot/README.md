@@ -12,7 +12,7 @@ The old `ws.derivws.com` v3 API is still selectable as "Legacy", but Deriv now r
    (both adjustable: *Entry min %* / *Entry max %*), it **trades that digit immediately**.
    If two or more digits are in that range, it picks the one with the **lowest %** and keeps trading (no pause).
 3. Each signal gets **at most 5 runs** (*Max runs per signal*) on that digit (**Differs** by default, or **Matches**),
-   each lasting **2 ticks**. If the digit rises **above the max %**, the runs pause (an open contract still settles);
+   each lasting **2 ticks**. If the digit rises **above the stop %** (*Stop runs when digit > %*, default 8.3, editable, at least the entry max), the runs pause (an open contract still settles);
    if it comes back into range before another digit signals, the same signal carries on from where it stopped,
    so one digit never gets more than 5 runs in a row.
 4. After its 5 runs, that digit is skipped until a **different digit** reaches the range
